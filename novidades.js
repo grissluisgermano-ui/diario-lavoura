@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:124,data:"02/12/2026",titulo:"Pagar conta com pontos (Fideliza)",tags:["pontos","fideliza","pagamento","pagar","coamo"],
+   texto:"Agora dá para pagar uma conta com os pontos das cooperativas (ex. Fideliza da Coamo), sem usar dinheiro.\n\n- Em Contas, toque em Pagar e escolha \"🎁 Paguei com pontos (Fideliza)\".\n- Informe o programa e quanto foi pago em pontos (em reais).\n- Se os pontos não cobrirem tudo, escolha a conta de onde saiu o resto.\n\nO que foi pago com pontos não sai do saldo das contas nem aparece no Livro caixa, mas o custo continua contando no Resultado da safra. O cartão da conta mostra \"Pago com pontos\".",
+   onde:[{view:"fin_contas",l:"Financeiro → Contas → Pagar → 🎁 Paguei com pontos"}]},
   {v:123,data:"27/11/2026",titulo:"Documento ligado a um contrato ou pedido",tags:["contrato","pedido","documento","vincular","ligar"],
    texto:`Em Painel → Documentos, ao guardar um documento agora tem o campo "Contrato ou pedido".
 

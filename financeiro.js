@@ -90,6 +90,9 @@ function pctContrato(c,itens,catPadrao){
 }
 const pctLanc=l=>l.natureza==="pagar"&&l.contrato?pctContrato(l.contrato,l.itens,l.categoria):0;
 const liqPrev=l=>{const p=pctLanc(l); return +((Number(l.valor)||0)*(1-p)).toFixed(2)};
+// pago com pontos (Fideliza etc.): quitPontos.valor (R$) não sai do caixa; o resto (se houver) sai da conta
+const ptsDe=l=>l.status==="pago"&&l.quitPontos?Math.max(0,Number(l.quitPontos.valor)||0):0;
+const caixaDe=l=>Math.max(0,vp(l)-ptsDe(l));
 const vp=l=>l.status==="pago"?(Number(l.valorPago??l.valor)||0):(pctLanc(l)?liqPrev(l):(Number(l.valor)||0));
 window.finDescContrato=(c,classe,desc)=>{const k=contratoCfg(c); return k?(Number((k.desc||{})[clsDesc(classeCat(classe,desc||""))])||0)/100:0};
 window.finContratoDaChave=ch=>ch?fnLanc.find(l=>l.chave===ch&&l.contrato)?.contrato||"":"";
@@ -119,7 +122,7 @@ function saldos(ate){
   const mexe=(id,d,v)=>{if(id in s&&d>=ini[id]&&(!ate||d<=ate)) s[id]+=v};
   for(const l of fnLanc){
     if(l.status!=="pago"||l.quitGraos) continue;
-    const d=l.pagoEm||l.vencimento||"", v=vp(l);
+    const d=l.pagoEm||l.vencimento||"", v=caixaDe(l); if(!(v>0)&&l.quitPontos) continue;
     if(l.natureza==="transf"){mexe(l.contaId,d,-v); mexe(l.contaDestino,d,v)}
     else mexe(l.contaId,d,l.natureza==="receber"?v:-v);
   }
@@ -437,7 +440,7 @@ function renderFluxo(s){
   const M=Object.fromEntries(meses.map(m=>[m,{ent:0,sai:0,pEnt:0,pSai:0}]));
   for(const l of fnLanc){
     if(l.natureza==="transf"||l.quitGraos||l.semCaixa) continue;
-    if(l.status==="pago"){const ym=(l.pagoEm||l.vencimento||"").slice(0,7); if(M[ym]) M[ym][l.natureza==="receber"?"ent":"sai"]+=vp(l)}
+    if(l.status==="pago"){const ym=(l.pagoEm||l.vencimento||"").slice(0,7); if(M[ym]) M[ym][l.natureza==="receber"?"ent":"sai"]+=caixaDe(l)}
     else{let ym=(l.vencimento||"").slice(0,7); if(ym<ymH) ym=ymH; if(M[ym]) M[ym][l.natureza==="receber"?"pEnt":"pSai"]+=vp(l)}
   }
   // saldo no fim de cada mês: hoje para trás (tirando o realizado) e para frente (somando o previsto)
@@ -849,7 +852,7 @@ window.finApi={lanc:()=>fnLanc,papel,catNome,vp,jurosDe,insumo:k=>INSUMO_CATS.ha
 window.finCatsPagar=()=>cats("pagar"); window.finCatsReceber=()=>cats("receber").filter(c=>c.papel==="receita"||c.k==="outras_r");
 /* Relatório "Gastos por categoria": cada conta a pagar pela data da nota (competência), dividida pelos itens que têm categoria própria */
 window.finGastosRel=function(F){
-  const sit=l=>l.semCaixa?`Já pago no contrato${l.contrato?" "+l.contrato:""}`:l.quitGraos?"Quitada em grãos":l.status==="pago"?"Pago":"Em aberto";
+  const sit=l=>l.semCaixa?`Já pago no contrato${l.contrato?" "+l.contrato:""}`:l.quitGraos?"Quitada em grãos":l.quitPontos&&l.status==="pago"?`Pago com pontos (${l.quitPontos.programa||"Fideliza"})`:l.status==="pago"?"Pago":"Em aberto";
   const linhas=[], porCat={};
   for(const l of fnLanc){ if(l.natureza!=="pagar") continue; const d=l.competencia||l.vencimento; if(!F.dentro(d)) continue;
     const its=(l.itens||[]).filter(i=>Number(i.valor)>0), tot=its.reduce((t,i)=>t+Number(i.valor),0), v=vp(l);
@@ -1229,6 +1232,7 @@ function agAviso(){
 function situacao(l){
   const h=hoje();
   if(l.semCaixa) return `<span class="pill ok">Já pago no contrato${l.contrato?" "+esc(l.contrato):""}</span>`;
+  if(l.status==="pago"&&l.quitPontos) return `<span class="pill ok">${caixaDe(l)>0.004?"Pago com pontos + conta":"Pago com pontos"} ${brDate(l.pagoEm||l.vencimento)}</span>`;
   if(l.status==="pago") return l.quitGraos?`<span class="pill ok">Quitada em grãos</span>`:`<span class="pill ok">${l.natureza==="receber"?"Recebido":"Pago"} ${brDate(l.pagoEm||l.vencimento)}</span>`;
   const d=dias(h,l.vencimento);
   return d<0?`<span class="pill venc">Vencida há ${-d} dia${d===-1?"":"s"}</span>`:d===0?`<span class="pill venc">Vence hoje</span>`:d<=7?`<span class="pill prox">Vence em ${d} dia${d===1?"":"s"}</span>`:`<span class="pill">Vence ${brDate(l.vencimento)}</span>`;
@@ -1255,7 +1259,7 @@ function renderContas(){
     return `<article class="rec fn-rec" style="--c:var(${cor})">
       <div class="rec-top"><span class="rec-tipo">${esc(l.descricao)}${l.parcela?` <small class="note">parcela ${esc(l.parcela)}</small>`:""}</span><span class="mov-q ${r?"in":"out"}">${tr?"":r?"+":"−"}${brl(vp(l))}</span></div>
       <div class="rec-top">${tr?`<span>${esc(nomeConta(l.contaId))} → ${esc(nomeConta(l.contaDestino))} · ${brDate(l.pagoEm)}</span>`:situacao(l)}<span class="note">${tr?"Transferência":esc(catNome(l.categoria))}</span></div>
-      ${tr?"":`<div class="rec-campos">${l.pessoa?`<span>${r?"Comprador":"Fornecedor"} <b>${esc(l.pessoa)}</b></span>`:""}${l.nf?`<span>NF <b>${esc(l.nf)}</b></span>`:""}${l.forma?`<span>${esc(FN_FORMAS[l.forma]||l.forma)}</span>`:""}${(()=>{const p=pctLanc(l); if(!p||tr) return ""; return l.status==="pago"?`<span>Nota <b>${brl(l.valor)}</b></span>${l.valorPago!=null&&Number(l.valorPago)<Number(l.valor)?`<span>Desconto <b>${brl(Number(l.valor)-Number(l.valorPago))}</b></span>`:""}`:`<span>Nota <b>${brl(l.valor)}</b></span><span>Desconto do contrato <b>−${num(p*100)}% (${brl(Number(l.valor)-liqPrev(l))})</b></span>`})()}${l.categoria==="financ"?`<span>Juros <b>${l.juros!=null?brl(l.juros):"não informado"}</b></span>`:""}${l.titular?`<span>Em nome de <b>${esc(l.titular)}</b></span>`:""}${l.contrato?`<span><b>${esc(ctrTxt(l.contrato))}</b>${window.ctrRelatorio?` <button type="button" class="link" data-ctrrelc="${esc(l.contrato)}">relatório</button>`:""}</span>`:""}${destTxt(l)?`<span>Destino <b>${esc(destTxt(l))}</b></span>`:""}${l.status==="pago"&&!l.contaId&&!l.quitGraos?`<span class="note">sem conta (histórico)</span>`:""}${l.status==="pago"&&l.contaId?`<span>Conta <b>${esc(nomeConta(l.contaId))}</b></span>`:""}${l.quitGraos?`<span>Quitada com <b>${num(l.quitGraos.sacas)} sc de ${esc(l.quitGraos.cultura)}</b></span>`:""}${l.valorPago!=null&&l.status==="pago"&&Math.abs(l.valorPago-l.valor)>0.004?`<span>Previsto <b>${brl(l.valor)}</b></span>`:""}</div>`}
+      ${tr?"":`<div class="rec-campos">${l.pessoa?`<span>${r?"Comprador":"Fornecedor"} <b>${esc(l.pessoa)}</b></span>`:""}${l.nf?`<span>NF <b>${esc(l.nf)}</b></span>`:""}${l.forma?`<span>${esc(FN_FORMAS[l.forma]||l.forma)}</span>`:""}${(()=>{const p=pctLanc(l); if(!p||tr) return ""; return l.status==="pago"?`<span>Nota <b>${brl(l.valor)}</b></span>${l.valorPago!=null&&Number(l.valorPago)<Number(l.valor)?`<span>Desconto <b>${brl(Number(l.valor)-Number(l.valorPago))}</b></span>`:""}`:`<span>Nota <b>${brl(l.valor)}</b></span><span>Desconto do contrato <b>−${num(p*100)}% (${brl(Number(l.valor)-liqPrev(l))})</b></span>`})()}${l.categoria==="financ"?`<span>Juros <b>${l.juros!=null?brl(l.juros):"não informado"}</b></span>`:""}${l.titular?`<span>Em nome de <b>${esc(l.titular)}</b></span>`:""}${l.contrato?`<span><b>${esc(ctrTxt(l.contrato))}</b>${window.ctrRelatorio?` <button type="button" class="link" data-ctrrelc="${esc(l.contrato)}">relatório</button>`:""}</span>`:""}${destTxt(l)?`<span>Destino <b>${esc(destTxt(l))}</b></span>`:""}${l.status==="pago"&&!l.contaId&&!l.quitGraos&&!l.quitPontos?`<span class="note">sem conta (histórico)</span>`:""}${l.status==="pago"&&l.quitPontos?`<span>🎁 Pontos <b>${esc(l.quitPontos.programa||"Fideliza")}</b> <b>${brl(ptsDe(l))}</b></span>`:""}${l.status==="pago"&&l.contaId&&(!l.quitPontos||caixaDe(l)>0.004)?`<span>Conta <b>${esc(nomeConta(l.contaId))}</b>${l.quitPontos?` <b>${brl(caixaDe(l))}</b>`:""}</span>`:""}${l.quitGraos?`<span>Quitada com <b>${num(l.quitGraos.sacas)} sc de ${esc(l.quitGraos.cultura)}</b></span>`:""}${l.valorPago!=null&&l.status==="pago"&&Math.abs(l.valorPago-l.valor)>0.004?`<span>Previsto <b>${brl(l.valor)}</b></span>`:""}</div>`}
       ${(l.itens||[]).length?`<details class="fn-det"><summary>${l.itens.length} ite${l.itens.length===1?"m":"ns"}</summary>${l.itens.map(i=>`<div class="fn-it"><span>${esc(itTxt(i))}</span><span class="mono">${i.valor!=null?brl(i.valor):""}</span></div>`).join("")}</details>`:""}
       ${(l.anexos||[]).length?`<div class="anx-links">${anxLinks(l.anexos)}</div>`:""}
       ${l.obs?`<p class="rec-desc">${esc(l.obs)}</p>`:""}
@@ -1273,10 +1277,13 @@ function renderContas(){
     const l=fnLanc.find(x=>x.id===b.dataset.fdes), {id,...d}=l;
     delete d.pagoEm; delete d.contaId; delete d.valorPago; d.status="aberto";
     if(d.quitGraos?.grId) await db.collection("graos").doc(d.quitGraos.grId).delete().catch(()=>{});
-    delete d.quitGraos;
+    delete d.quitGraos; delete d.quitPontos;
     await db.collection("fin_lanc").doc(id).set(d)}));
   if(fnBaixa){const l=fnLanc.find(x=>x.id===fnBaixa); if(l&&l.status!=="pago") abreBaixa(l,true); else fnBaixa=null}
 }
+const progLista=()=>[...new Set(["Fideliza Coamo",...fnLanc.map(x=>x.quitPontos?.programa).filter(Boolean)])];
+function progPadrao(l){let p=""; try{p=localStorage.getItem("fn-prog")||""}catch{} const forn=String(l.pessoa||"").toLowerCase();
+  return progLista().find(x=>forn&&x.toLowerCase().includes(forn.split(/\s+/)[0]))||p||"Fideliza Coamo"}
 function abreBaixa(l,manter){
   document.querySelectorAll(".fn-baixa").forEach(x=>{if(x.id!=="bx-"+l.id){x.hidden=true;x.innerHTML=""}});
   const box=$("#bx-"+l.id); if(!box) return;
@@ -1286,11 +1293,20 @@ function abreBaixa(l,manter){
   const cults=[...new Set(["Soja","Milho","Trigo",...((typeof graos!=="undefined"?graos:[]).map(g=>g.cultura))].filter(Boolean))];
   const locs=[...new Set([...(typeof DEPOSITOS!=="undefined"?DEPOSITOS:[]),...((typeof graos!=="undefined"?graos:[]).map(g=>g.local))].filter(Boolean))];
   box.hidden=false;
-  box.innerHTML=`<div class="chips fn-bx-modo">${[["dinheiro",r?"Recebi na conta":"Paguei com dinheiro / conta"],...(r?[]:[["graos","Paguei com grãos"]])].map(([k,t],i)=>`<button type="button" class="chip" aria-pressed="${i===0}" data-m="${k}">${t}</button>`).join("")}</div>
+  box.innerHTML=`<div class="chips fn-bx-modo">${[["dinheiro",r?"Recebi na conta":"Paguei com dinheiro / conta"],...(r?[]:[["pontos","🎁 Paguei com pontos (Fideliza)"],["graos","Paguei com grãos"]])].map(([k,t],i)=>`<button type="button" class="chip" aria-pressed="${i===0}" data-m="${k}">${t}</button>`).join("")}</div>
     <div class="grid2" data-bx="dinheiro">
       <div class="field"><label>Data</label><input type="date" class="bx-d" value="${hoje()}"></div>
       <div class="field"><label>Conta</label><select class="bx-c">${fnContas.length?fnContas.map(c=>`<option value="${c.id}"${c.id===contaPadrao()?" selected":""}>${esc(c.nome)}</option>`).join(""):`<option value="">Cadastre uma conta no Resumo</option>`}</select></div>
       <div class="field"><label>Valor ${r?"recebido":"pago"} (R$)</label><input class="bx-v" inputmode="decimal" value="${f2(pctLanc(l)?liqPrev(l):Number(l.valor))}"><small class="note bx-desc"></small></div>
+    </div>
+    <div data-bx="pontos" hidden>
+      <div class="grid2">
+        <div class="field"><label>Data</label><input type="date" class="bp-d" value="${hoje()}"></div>
+        <div class="field"><label>Programa de pontos</label><input class="bp-prog" list="bp-progs" value="${esc(progPadrao(l))}"><datalist id="bp-progs">${progLista().map(p=>`<option value="${esc(p)}">`).join("")}</datalist></div>
+        <div class="field"><label>Valor pago com os pontos (R$)</label><input class="bp-v" inputmode="decimal" value="${f2(pctLanc(l)?liqPrev(l):Number(l.valor))}"></div>
+        <div class="field bp-resto" hidden><label>O resto saiu da conta</label><select class="bp-c">${fnContas.map(c=>`<option value="${c.id}"${c.id===contaPadrao()?" selected":""}>${esc(c.nome)}</option>`).join("")}</select></div>
+      </div>
+      <p class="note bp-txt"></p>
     </div>
     <div class="grid2" data-bx="graos" hidden>
       <div class="field"><label>Data</label><input type="date" class="bg-d" value="${hoje()}"></div>
@@ -1303,6 +1319,10 @@ function abreBaixa(l,manter){
     <div class="row"><button type="button" class="btn fn-mini bx-ok">Confirmar</button><button type="button" class="link bx-no">Cancelar</button><span class="falta bx-st"></span></div>`;
   let modo="dinheiro";
   {const iv=box.querySelector(".bx-v"), dsc=box.querySelector(".bx-desc"); const mostra=()=>{const v=parseNum(iv.value), b=Number(l.valor); dsc.textContent=r||!(v>0)||Math.abs(v-b)<0.005?"":v<b?`Desconto de ${brl(b-v)} (${num((b-v)/b*100)}%)`:`Acréscimo de ${brl(v-b)}`}; iv.addEventListener("input",mostra); mostra()}
+  {const iv=box.querySelector(".bp-v"), tx=box.querySelector(".bp-txt"), rs=box.querySelector(".bp-resto"); const total=pctLanc(l)?liqPrev(l):Number(l.valor);
+   const mostra=()=>{const v=parseNum(iv.value), falta=total-(v||0); rs.hidden=!(falta>0.004);
+     tx.textContent=!(v>0)?"Informe quanto os pontos pagaram.":falta>0.004?`Os pontos pagam ${brl(v)}; o resto (${brl(falta)}) sai da conta escolhida.`:"A conta fica paga sem sair dinheiro do caixa: não entra no livro caixa nem no saldo das contas. No resultado da safra o custo continua contando (a nota foi paga, com os pontos)."};
+   iv.addEventListener("input",mostra); mostra()}
   box.querySelectorAll(".fn-bx-modo .chip").forEach(b=>b.onclick=()=>{modo=b.dataset.m; box.querySelectorAll(".fn-bx-modo .chip").forEach(c=>c.setAttribute("aria-pressed",c===b)); box.querySelectorAll("[data-bx]").forEach(x=>x.hidden=x.dataset.bx!==modo)});
   box.querySelector(".bx-no").onclick=()=>{box.hidden=true;box.innerHTML="";fnBaixa=null};
   box.querySelector(".bx-ok").onclick=async()=>{
@@ -1312,6 +1332,14 @@ function abreBaixa(l,manter){
         const c=box.querySelector(".bx-c").value, v=parseNum(box.querySelector(".bx-v").value), dt=box.querySelector(".bx-d").value||hoje();
         if(!c){st("Cadastre uma conta no Resumo.");return} if(!(v>0)){st("Informe o valor.");return}
         Object.assign(d,{status:"pago",pagoEm:dt,contaId:c}); lembraConta(c); if(Math.abs(v-Number(l.valor))>0.004) d.valorPago=v; else delete d.valorPago;
+      }else if(modo==="pontos"){
+        const v=parseNum(box.querySelector(".bp-v").value), dt=box.querySelector(".bp-d").value||hoje(), prog=box.querySelector(".bp-prog").value.trim()||"Fideliza", total=pctLanc(l)?liqPrev(l):Number(l.valor);
+        if(!(v>0)){st("Informe quanto os pontos pagaram.");return}
+        const resto=+(total-v).toFixed(2);
+        Object.assign(d,{status:"pago",pagoEm:dt,quitPontos:{programa:prog,valor:+v.toFixed(2)}}); delete d.quitGraos;
+        if(resto>0.004){const c=box.querySelector(".bp-c").value; if(!c){st("Escolha a conta de onde saiu o resto.");return} d.contaId=c; lembraConta(c)} else delete d.contaId;
+        const pago=+(v+Math.max(0,resto)).toFixed(2); if(Math.abs(pago-Number(l.valor))>0.004) d.valorPago=pago; else delete d.valorPago;
+        try{localStorage.setItem("fn-prog",prog)}catch{}
       }else{
         const sc=parseNum(box.querySelector(".bg-sc").value), dt=box.querySelector(".bg-d").value||hoje(), cult=box.querySelector(".bg-cult").value, loc=box.querySelector(".bg-loc").value;
         if(!(sc>0)){st("Informe as sacas.");return}
@@ -1351,7 +1379,7 @@ function lcLinhas(){
   const movs=[];
   for(const l of fnLanc){
     if(l.status!=="pago"||l.quitGraos||l.semCaixa) continue;
-    const d=l.pagoEm||l.vencimento, v=vp(l);
+    const d=l.pagoEm||l.vencimento, v=caixaDe(l); if(!(v>0)&&l.quitPontos) continue;
     if(l.natureza==="transf"){
       if(!conta) continue; // transferências entre contas não mudam o caixa total
       if(l.contaId===conta) movs.push({l,d,v:-v,c:conta}); if(l.contaDestino===conta) movs.push({l,d,v,c:conta});
@@ -1602,9 +1630,9 @@ window.finPlanilha=function(add,dt){
   const ord=[...fnLanc].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)));
   add("Financeiro",ord.map(l=>({"Tipo":FN_NAT[l.natureza]||l.natureza,"Descrição":l.descricao||"","Parcela":l.parcela||"","Fornecedor / comprador":l.pessoa||"",
     "Categoria":l.natureza==="transf"?"Transferência":catNome(l.categoria),"Forma":FN_FORMAS[l.forma]||"","Data da compra/venda":dt(l.competencia),"Vencimento":dt(l.vencimento),
-    "Valor (R$)":Number(l.valor)||0,"Situação":l.status==="pago"?(l.quitGraos?"Quitada em grãos":l.natureza==="receber"?"Recebido":"Pago"):(l.vencimento<hoje()?"Vencida":"Em aberto"),
+    "Valor (R$)":Number(l.valor)||0,"Situação":l.status==="pago"?(l.quitPontos?"Pago com pontos":l.quitGraos?"Quitada em grãos":l.natureza==="receber"?"Recebido":"Pago"):(l.vencimento<hoje()?"Vencida":"Em aberto"),
     "Pago/recebido em":dt(l.pagoEm),"Valor pago (R$)":l.status==="pago"?vp(l):"","Conta":l.natureza==="transf"?`${nomeConta(l.contaId)} → ${nomeConta(l.contaDestino)}`:nomeConta(l.contaId),
-    "Grãos (sc)":l.quitGraos?`${l.quitGraos.sacas} sc ${l.quitGraos.cultura}`:"","NF":l.nf||"","Em nome de":l.titular||"","Contrato / pedido":ctrTxt(l.contrato),"Safra":l.natureza==="transf"?"":safraLab(safraLanc(l)),"Cultura":l.cultura||"","Talhões":(l.talhoes||[]).join(", "),"Agrupadores (Aegro)":l.tags||"",
+    "Grãos (sc)":l.quitGraos?`${l.quitGraos.sacas} sc ${l.quitGraos.cultura}`:"","Pago com pontos (R$)":l.quitPontos?Number(l.quitPontos.valor)||0:"","Programa de pontos":l.quitPontos?.programa||"","NF":l.nf||"","Em nome de":l.titular||"","Contrato / pedido":ctrTxt(l.contrato),"Safra":l.natureza==="transf"?"":safraLab(safraLanc(l)),"Cultura":l.cultura||"","Talhões":(l.talhoes||[]).join(", "),"Agrupadores (Aegro)":l.tags||"",
     "Juros (R$)":l.categoria==="financ"?jurosDe(l):"","Itens":(l.itens||[]).map(i=>`${itTxt(i)}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Observação":l.obs||"","Lançado por":quem(l.criadoPor)})));
   const s=saldos();
   add("Contas bancárias",fnContas.map(c=>({"Conta":c.nome,"Tipo":FN_TIPOS[c.tipo]||c.tipo,"Saldo inicial (R$)":Number(c.saldoInicial)||0,"Data do saldo inicial":dt(c.dataInicial),"Saldo atual (R$)":+(s[c.id]||0).toFixed(2)})));
