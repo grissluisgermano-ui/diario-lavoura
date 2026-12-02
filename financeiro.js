@@ -91,6 +91,8 @@ function pctContrato(c,itens,catPadrao){
 const pctLanc=l=>l.natureza==="pagar"&&l.contrato?pctContrato(l.contrato,l.itens,l.categoria):0;
 const liqPrev=l=>{const p=pctLanc(l); return +((Number(l.valor)||0)*(1-p)).toFixed(2)};
 // pago com pontos (Fideliza etc.): quitPontos.valor (R$) não sai do caixa; o resto (se houver) sai da conta
+const ptsAgendado=l=>!!(l.status==="pago"&&l.quitPontos&&l.pagoEm&&l.pagoEm>hoje());
+const PTS_DONOS=["Luis Germano Griss","Mariangélica Griss Livi","Nestor Griss"];
 const ptsDe=l=>l.status==="pago"&&l.quitPontos?Math.max(0,Number(l.quitPontos.valor)||0):0;
 const caixaDe=l=>Math.max(0,vp(l)-ptsDe(l));
 const vp=l=>l.status==="pago"?(Number(l.valorPago??l.valor)||0):(pctLanc(l)?liqPrev(l):(Number(l.valor)||0));
@@ -852,7 +854,7 @@ window.finApi={lanc:()=>fnLanc,papel,catNome,vp,jurosDe,insumo:k=>INSUMO_CATS.ha
 window.finCatsPagar=()=>cats("pagar"); window.finCatsReceber=()=>cats("receber").filter(c=>c.papel==="receita"||c.k==="outras_r");
 /* Relatório "Gastos por categoria": cada conta a pagar pela data da nota (competência), dividida pelos itens que têm categoria própria */
 window.finGastosRel=function(F){
-  const sit=l=>l.semCaixa?`Já pago no contrato${l.contrato?" "+l.contrato:""}`:l.quitGraos?"Quitada em grãos":l.quitPontos&&l.status==="pago"?`Pago com pontos (${l.quitPontos.programa||"Fideliza"})`:l.status==="pago"?"Pago":"Em aberto";
+  const sit=l=>l.semCaixa?`Já pago no contrato${l.contrato?" "+l.contrato:""}`:l.quitGraos?"Quitada em grãos":l.quitPontos&&l.status==="pago"?`${ptsAgendado(l)?"Pagamento com pontos agendado":"Pago com pontos"} (${l.quitPontos.programa||"Fideliza"}${l.quitPontos.dono?", "+l.quitPontos.dono:""})`:l.status==="pago"?"Pago":"Em aberto";
   const linhas=[], porCat={};
   for(const l of fnLanc){ if(l.natureza!=="pagar") continue; const d=l.competencia||l.vencimento; if(!F.dentro(d)) continue;
     const its=(l.itens||[]).filter(i=>Number(i.valor)>0), tot=its.reduce((t,i)=>t+Number(i.valor),0), v=vp(l);
@@ -1232,7 +1234,7 @@ function agAviso(){
 function situacao(l){
   const h=hoje();
   if(l.semCaixa) return `<span class="pill ok">Já pago no contrato${l.contrato?" "+esc(l.contrato):""}</span>`;
-  if(l.status==="pago"&&l.quitPontos) return `<span class="pill ok">${caixaDe(l)>0.004?"Pago com pontos + conta":"Pago com pontos"} ${brDate(l.pagoEm||l.vencimento)}</span>`;
+  if(l.status==="pago"&&l.quitPontos) return ptsAgendado(l)?`<span class="pill prox">🎁 Pontos agendados ${brDate(l.pagoEm)}</span>`:`<span class="pill ok">${caixaDe(l)>0.004?"Pago com pontos + conta":"Pago com pontos"} ${brDate(l.pagoEm||l.vencimento)}</span>`;
   if(l.status==="pago") return l.quitGraos?`<span class="pill ok">Quitada em grãos</span>`:`<span class="pill ok">${l.natureza==="receber"?"Recebido":"Pago"} ${brDate(l.pagoEm||l.vencimento)}</span>`;
   const d=dias(h,l.vencimento);
   return d<0?`<span class="pill venc">Vencida há ${-d} dia${d===-1?"":"s"}</span>`:d===0?`<span class="pill venc">Vence hoje</span>`:d<=7?`<span class="pill prox">Vence em ${d} dia${d===1?"":"s"}</span>`:`<span class="pill">Vence ${brDate(l.vencimento)}</span>`;
@@ -1259,7 +1261,7 @@ function renderContas(){
     return `<article class="rec fn-rec" style="--c:var(${cor})">
       <div class="rec-top"><span class="rec-tipo">${esc(l.descricao)}${l.parcela?` <small class="note">parcela ${esc(l.parcela)}</small>`:""}</span><span class="mov-q ${r?"in":"out"}">${tr?"":r?"+":"−"}${brl(vp(l))}</span></div>
       <div class="rec-top">${tr?`<span>${esc(nomeConta(l.contaId))} → ${esc(nomeConta(l.contaDestino))} · ${brDate(l.pagoEm)}</span>`:situacao(l)}<span class="note">${tr?"Transferência":esc(catNome(l.categoria))}</span></div>
-      ${tr?"":`<div class="rec-campos">${l.pessoa?`<span>${r?"Comprador":"Fornecedor"} <b>${esc(l.pessoa)}</b></span>`:""}${l.nf?`<span>NF <b>${esc(l.nf)}</b></span>`:""}${l.forma?`<span>${esc(FN_FORMAS[l.forma]||l.forma)}</span>`:""}${(()=>{const p=pctLanc(l); if(!p||tr) return ""; return l.status==="pago"?`<span>Nota <b>${brl(l.valor)}</b></span>${l.valorPago!=null&&Number(l.valorPago)<Number(l.valor)?`<span>Desconto <b>${brl(Number(l.valor)-Number(l.valorPago))}</b></span>`:""}`:`<span>Nota <b>${brl(l.valor)}</b></span><span>Desconto do contrato <b>−${num(p*100)}% (${brl(Number(l.valor)-liqPrev(l))})</b></span>`})()}${l.categoria==="financ"?`<span>Juros <b>${l.juros!=null?brl(l.juros):"não informado"}</b></span>`:""}${l.titular?`<span>Em nome de <b>${esc(l.titular)}</b></span>`:""}${l.contrato?`<span><b>${esc(ctrTxt(l.contrato))}</b>${window.ctrRelatorio?` <button type="button" class="link" data-ctrrelc="${esc(l.contrato)}">relatório</button>`:""}</span>`:""}${destTxt(l)?`<span>Destino <b>${esc(destTxt(l))}</b></span>`:""}${l.status==="pago"&&!l.contaId&&!l.quitGraos&&!l.quitPontos?`<span class="note">sem conta (histórico)</span>`:""}${l.status==="pago"&&l.quitPontos?`<span>🎁 Pontos <b>${esc(l.quitPontos.programa||"Fideliza")}</b> <b>${brl(ptsDe(l))}</b></span>`:""}${l.status==="pago"&&l.contaId&&(!l.quitPontos||caixaDe(l)>0.004)?`<span>Conta <b>${esc(nomeConta(l.contaId))}</b>${l.quitPontos?` <b>${brl(caixaDe(l))}</b>`:""}</span>`:""}${l.quitGraos?`<span>Quitada com <b>${num(l.quitGraos.sacas)} sc de ${esc(l.quitGraos.cultura)}</b></span>`:""}${l.valorPago!=null&&l.status==="pago"&&Math.abs(l.valorPago-l.valor)>0.004?`<span>Previsto <b>${brl(l.valor)}</b></span>`:""}</div>`}
+      ${tr?"":`<div class="rec-campos">${l.pessoa?`<span>${r?"Comprador":"Fornecedor"} <b>${esc(l.pessoa)}</b></span>`:""}${l.nf?`<span>NF <b>${esc(l.nf)}</b></span>`:""}${l.forma?`<span>${esc(FN_FORMAS[l.forma]||l.forma)}</span>`:""}${(()=>{const p=pctLanc(l); if(!p||tr) return ""; return l.status==="pago"?`<span>Nota <b>${brl(l.valor)}</b></span>${l.valorPago!=null&&Number(l.valorPago)<Number(l.valor)?`<span>Desconto <b>${brl(Number(l.valor)-Number(l.valorPago))}</b></span>`:""}`:`<span>Nota <b>${brl(l.valor)}</b></span><span>Desconto do contrato <b>−${num(p*100)}% (${brl(Number(l.valor)-liqPrev(l))})</b></span>`})()}${l.categoria==="financ"?`<span>Juros <b>${l.juros!=null?brl(l.juros):"não informado"}</b></span>`:""}${l.titular?`<span>Em nome de <b>${esc(l.titular)}</b></span>`:""}${l.contrato?`<span><b>${esc(ctrTxt(l.contrato))}</b>${window.ctrRelatorio?` <button type="button" class="link" data-ctrrelc="${esc(l.contrato)}">relatório</button>`:""}</span>`:""}${destTxt(l)?`<span>Destino <b>${esc(destTxt(l))}</b></span>`:""}${l.status==="pago"&&!l.contaId&&!l.quitGraos&&!l.quitPontos?`<span class="note">sem conta (histórico)</span>`:""}${l.status==="pago"&&l.quitPontos?`<span>🎁 Pontos <b>${esc(l.quitPontos.programa||"Fideliza")}</b> <b>${brl(ptsDe(l))}</b>${l.quitPontos.dono?` de <b>${esc(l.quitPontos.dono)}</b>`:""}${ptsAgendado(l)?` · descontados em <b>${brDate(l.pagoEm)}</b>`:""}</span>`:""}${l.status==="pago"&&l.contaId&&(!l.quitPontos||caixaDe(l)>0.004)?`<span>Conta <b>${esc(nomeConta(l.contaId))}</b>${l.quitPontos?` <b>${brl(caixaDe(l))}</b>`:""}</span>`:""}${l.quitGraos?`<span>Quitada com <b>${num(l.quitGraos.sacas)} sc de ${esc(l.quitGraos.cultura)}</b></span>`:""}${l.valorPago!=null&&l.status==="pago"&&Math.abs(l.valorPago-l.valor)>0.004?`<span>Previsto <b>${brl(l.valor)}</b></span>`:""}</div>`}
       ${(l.itens||[]).length?`<details class="fn-det"><summary>${l.itens.length} ite${l.itens.length===1?"m":"ns"}</summary>${l.itens.map(i=>`<div class="fn-it"><span>${esc(itTxt(i))}</span><span class="mono">${i.valor!=null?brl(i.valor):""}</span></div>`).join("")}</details>`:""}
       ${(l.anexos||[]).length?`<div class="anx-links">${anxLinks(l.anexos)}</div>`:""}
       ${l.obs?`<p class="rec-desc">${esc(l.obs)}</p>`:""}
@@ -1281,6 +1283,8 @@ function renderContas(){
     await db.collection("fin_lanc").doc(id).set(d)}));
   if(fnBaixa){const l=fnLanc.find(x=>x.id===fnBaixa); if(l&&l.status!=="pago") abreBaixa(l,true); else fnBaixa=null}
 }
+const ptsDonos=()=>[...new Set([...PTS_DONOS,...fnLanc.map(x=>x.quitPontos?.dono).filter(Boolean)])];
+function ptsDonoPadrao(l){const t=norm(l.titular||""); if(t){const d=ptsDonos().find(n=>norm(n).split(" ")[0]===t.split(" ")[0]); if(d) return d} let p=""; try{p=localStorage.getItem("fn-pdono")||""}catch{} return p||PTS_DONOS[0]}
 const progLista=()=>[...new Set(["Fideliza Coamo",...fnLanc.map(x=>x.quitPontos?.programa).filter(Boolean)])];
 function progPadrao(l){let p=""; try{p=localStorage.getItem("fn-prog")||""}catch{} const forn=String(l.pessoa||"").toLowerCase();
   return progLista().find(x=>forn&&x.toLowerCase().includes(forn.split(/\s+/)[0]))||p||"Fideliza Coamo"}
@@ -1301,7 +1305,8 @@ function abreBaixa(l,manter){
     </div>
     <div data-bx="pontos" hidden>
       <div class="grid2">
-        <div class="field"><label>Data</label><input type="date" class="bp-d" value="${hoje()}"></div>
+        <div class="field"><label>Data em que os pontos pagam a conta</label><input type="date" class="bp-d" value="${l.vencimento&&l.vencimento>hoje()?l.vencimento:hoje()}">${l.vencimento&&l.vencimento>hoje()?`<small class="note">Já vem com o vencimento da duplicata (${brDate(l.vencimento)}). <button type="button" class="link bp-hoje">Usar hoje</button></small>`:""}</div>
+        <div class="field"><label>Pontos de quem</label><input class="bp-dono" list="bp-donos" value="${esc(ptsDonoPadrao(l))}"><datalist id="bp-donos">${ptsDonos().map(p=>`<option value="${esc(p)}">`).join("")}</datalist></div>
         <div class="field"><label>Programa de pontos</label><input class="bp-prog" list="bp-progs" value="${esc(progPadrao(l))}"><datalist id="bp-progs">${progLista().map(p=>`<option value="${esc(p)}">`).join("")}</datalist></div>
         <div class="field"><label>Valor pago com os pontos (R$)</label><input class="bp-v" inputmode="decimal" value="${f2(pctLanc(l)?liqPrev(l):Number(l.valor))}"></div>
         <div class="field bp-resto" hidden><label>O resto saiu da conta</label><select class="bp-c">${fnContas.map(c=>`<option value="${c.id}"${c.id===contaPadrao()?" selected":""}>${esc(c.nome)}</option>`).join("")}</select></div>
@@ -1320,9 +1325,11 @@ function abreBaixa(l,manter){
   let modo="dinheiro";
   {const iv=box.querySelector(".bx-v"), dsc=box.querySelector(".bx-desc"); const mostra=()=>{const v=parseNum(iv.value), b=Number(l.valor); dsc.textContent=r||!(v>0)||Math.abs(v-b)<0.005?"":v<b?`Desconto de ${brl(b-v)} (${num((b-v)/b*100)}%)`:`Acréscimo de ${brl(v-b)}`}; iv.addEventListener("input",mostra); mostra()}
   {const iv=box.querySelector(".bp-v"), tx=box.querySelector(".bp-txt"), rs=box.querySelector(".bp-resto"); const total=pctLanc(l)?liqPrev(l):Number(l.valor);
-   const mostra=()=>{const v=parseNum(iv.value), falta=total-(v||0); rs.hidden=!(falta>0.004);
-     tx.textContent=!(v>0)?"Informe quanto os pontos pagaram.":falta>0.004?`Os pontos pagam ${brl(v)}; o resto (${brl(falta)}) sai da conta escolhida.`:"A conta fica paga sem sair dinheiro do caixa: não entra no livro caixa nem no saldo das contas. No resultado da safra o custo continua contando (a nota foi paga, com os pontos)."};
-   iv.addEventListener("input",mostra); mostra()}
+   const dt=box.querySelector(".bp-d");
+   const mostra=()=>{const v=parseNum(iv.value), falta=total-(v||0), fut=dt.value&&dt.value>hoje(); rs.hidden=!(falta>0.004);
+     tx.textContent=(!(v>0)?"Informe quanto os pontos pagaram.":falta>0.004?`Os pontos pagam ${brl(v)}; o resto (${brl(falta)}) sai da conta escolhida${fut?" nesse dia":""}.`:"A conta fica paga sem sair dinheiro do caixa: não entra no livro caixa nem no saldo das contas. No resultado da safra o custo continua contando (a nota foi paga, com os pontos).")+(fut&&v>0?` Fica agendado: até ${brDate(dt.value)} a conta aparece como "Pagamento com pontos agendado" e não entra nas contas a pagar em dinheiro.`:"")};
+   iv.addEventListener("input",mostra); dt.addEventListener("input",mostra); dt.addEventListener("change",mostra);
+   box.querySelector(".bp-hoje")?.addEventListener("click",()=>{dt.value=hoje(); mostra()}); mostra()}
   box.querySelectorAll(".fn-bx-modo .chip").forEach(b=>b.onclick=()=>{modo=b.dataset.m; box.querySelectorAll(".fn-bx-modo .chip").forEach(c=>c.setAttribute("aria-pressed",c===b)); box.querySelectorAll("[data-bx]").forEach(x=>x.hidden=x.dataset.bx!==modo)});
   box.querySelector(".bx-no").onclick=()=>{box.hidden=true;box.innerHTML="";fnBaixa=null};
   box.querySelector(".bx-ok").onclick=async()=>{
@@ -1333,13 +1340,13 @@ function abreBaixa(l,manter){
         if(!c){st("Cadastre uma conta no Resumo.");return} if(!(v>0)){st("Informe o valor.");return}
         Object.assign(d,{status:"pago",pagoEm:dt,contaId:c}); lembraConta(c); if(Math.abs(v-Number(l.valor))>0.004) d.valorPago=v; else delete d.valorPago;
       }else if(modo==="pontos"){
-        const v=parseNum(box.querySelector(".bp-v").value), dt=box.querySelector(".bp-d").value||hoje(), prog=box.querySelector(".bp-prog").value.trim()||"Fideliza", total=pctLanc(l)?liqPrev(l):Number(l.valor);
+        const v=parseNum(box.querySelector(".bp-v").value), dt=box.querySelector(".bp-d").value||hoje(), prog=box.querySelector(".bp-prog").value.trim()||"Fideliza", dono=box.querySelector(".bp-dono").value.trim(), total=pctLanc(l)?liqPrev(l):Number(l.valor);
         if(!(v>0)){st("Informe quanto os pontos pagaram.");return}
         const resto=+(total-v).toFixed(2);
-        Object.assign(d,{status:"pago",pagoEm:dt,quitPontos:{programa:prog,valor:+v.toFixed(2)}}); delete d.quitGraos;
+        Object.assign(d,{status:"pago",pagoEm:dt,quitPontos:{programa:prog,valor:+v.toFixed(2),...(dono?{dono}:{})}}); delete d.quitGraos;
         if(resto>0.004){const c=box.querySelector(".bp-c").value; if(!c){st("Escolha a conta de onde saiu o resto.");return} d.contaId=c; lembraConta(c)} else delete d.contaId;
         const pago=+(v+Math.max(0,resto)).toFixed(2); if(Math.abs(pago-Number(l.valor))>0.004) d.valorPago=pago; else delete d.valorPago;
-        try{localStorage.setItem("fn-prog",prog)}catch{}
+        try{localStorage.setItem("fn-prog",prog); if(dono) localStorage.setItem("fn-pdono",dono)}catch{}
       }else{
         const sc=parseNum(box.querySelector(".bg-sc").value), dt=box.querySelector(".bg-d").value||hoje(), cult=box.querySelector(".bg-cult").value, loc=box.querySelector(".bg-loc").value;
         if(!(sc>0)){st("Informe as sacas.");return}
@@ -1630,9 +1637,9 @@ window.finPlanilha=function(add,dt){
   const ord=[...fnLanc].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)));
   add("Financeiro",ord.map(l=>({"Tipo":FN_NAT[l.natureza]||l.natureza,"Descrição":l.descricao||"","Parcela":l.parcela||"","Fornecedor / comprador":l.pessoa||"",
     "Categoria":l.natureza==="transf"?"Transferência":catNome(l.categoria),"Forma":FN_FORMAS[l.forma]||"","Data da compra/venda":dt(l.competencia),"Vencimento":dt(l.vencimento),
-    "Valor (R$)":Number(l.valor)||0,"Situação":l.status==="pago"?(l.quitPontos?"Pago com pontos":l.quitGraos?"Quitada em grãos":l.natureza==="receber"?"Recebido":"Pago"):(l.vencimento<hoje()?"Vencida":"Em aberto"),
+    "Valor (R$)":Number(l.valor)||0,"Situação":l.status==="pago"?(l.quitPontos?(ptsAgendado(l)?"Pontos agendados":"Pago com pontos"):l.quitGraos?"Quitada em grãos":l.natureza==="receber"?"Recebido":"Pago"):(l.vencimento<hoje()?"Vencida":"Em aberto"),
     "Pago/recebido em":dt(l.pagoEm),"Valor pago (R$)":l.status==="pago"?vp(l):"","Conta":l.natureza==="transf"?`${nomeConta(l.contaId)} → ${nomeConta(l.contaDestino)}`:nomeConta(l.contaId),
-    "Grãos (sc)":l.quitGraos?`${l.quitGraos.sacas} sc ${l.quitGraos.cultura}`:"","Pago com pontos (R$)":l.quitPontos?Number(l.quitPontos.valor)||0:"","Programa de pontos":l.quitPontos?.programa||"","NF":l.nf||"","Em nome de":l.titular||"","Contrato / pedido":ctrTxt(l.contrato),"Safra":l.natureza==="transf"?"":safraLab(safraLanc(l)),"Cultura":l.cultura||"","Talhões":(l.talhoes||[]).join(", "),"Agrupadores (Aegro)":l.tags||"",
+    "Grãos (sc)":l.quitGraos?`${l.quitGraos.sacas} sc ${l.quitGraos.cultura}`:"","Pago com pontos (R$)":l.quitPontos?Number(l.quitPontos.valor)||0:"","Programa de pontos":l.quitPontos?.programa||"","Pontos de quem":l.quitPontos?.dono||"","NF":l.nf||"","Em nome de":l.titular||"","Contrato / pedido":ctrTxt(l.contrato),"Safra":l.natureza==="transf"?"":safraLab(safraLanc(l)),"Cultura":l.cultura||"","Talhões":(l.talhoes||[]).join(", "),"Agrupadores (Aegro)":l.tags||"",
     "Juros (R$)":l.categoria==="financ"?jurosDe(l):"","Itens":(l.itens||[]).map(i=>`${itTxt(i)}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Observação":l.obs||"","Lançado por":quem(l.criadoPor)})));
   const s=saldos();
   add("Contas bancárias",fnContas.map(c=>({"Conta":c.nome,"Tipo":FN_TIPOS[c.tipo]||c.tipo,"Saldo inicial (R$)":Number(c.saldoInicial)||0,"Data do saldo inicial":dt(c.dataInicial),"Saldo atual (R$)":+(s[c.id]||0).toFixed(2)})));
