@@ -103,11 +103,15 @@ function lavouras(t,data){
   const ativos=ps.filter(p=>!encerrada(p));
   for(const p of ativos){
     const k=nk(p.campos?.cultura); let G=gs.get(k); if(!G){G={k,cultura:p.campos?.cultura||"Cultura",vars:new Map()}; gs.set(k,G)}
-    const kv=nk(p.campos?.cultivar); let V=G.vars.get(kv); if(!V){V={k:kv,cultivar:p.campos?.cultivar||"",ps:[]}; G.vars.set(kv,V)} V.ps.push(p);
+    // v127: mesma variedade plantada com mais de 5 dias de diferença = outra lavoura (cada uma com o seu DAP);
+    // até 5 dias (parada por chuva etc.) continua a mesma
+    const kv0=nk(p.campos?.cultivar), mesmas=[...G.vars.values()].filter(x=>x.k0===kv0);
+    let V=mesmas.find(x=>dias(x.ps[x.ps.length-1].data,p.data)<=5);
+    if(!V){V={k:kv0+(mesmas.length?"#"+mesmas.length:""),k0:kv0,cultivar:p.campos?.cultivar||"",ps:[]}; G.vars.set(V.k,V)} V.ps.push(p);
   }
   const info=ps=>{const p=ps[0], em=ps.map(x=>x.campos?.emergencia).filter(Boolean).sort()[0]||null;
     return {p,ps,area:Math.min(ha,ps.reduce((a,x)=>a+areaP(x),0)),dap:dias(p.data,data),emergencia:em,dae:em&&em<=data?dias(em,data):null}};
-  return [...gs.values()].map(G=>{const vars=[...G.vars.values()].map(V=>({k:V.k,cultivar:V.cultivar,...info(V.ps)}));
+  return [...gs.values()].map(G=>{const vars=[...G.vars.values()].map(V=>({k:V.k,k0:V.k0,cultivar:V.cultivar,rep:[...G.vars.values()].filter(x=>x.k0===V.k0).length>1,...info(V.ps)}));
     return {k:G.k,cultura:G.cultura,vars,...info(vars.flatMap(v=>v.ps).sort((a,b)=>a.data.localeCompare(b.data)))}});
 }
 /* ---------- Partes do talhão: cada lavoura (cultura + variedade) é uma parte, com a sua área ----------
@@ -118,8 +122,8 @@ function lavouras(t,data){
      área que não bate com nenhuma → "outra área" (não entra no relatório de uma lavoura). */
 const lavCache={regs:null,m:new Map()};
 function lavC(t,d){if(lavCache.regs!==registros){lavCache.regs=registros; lavCache.m=new Map()} const k=t+"|"+d; if(!lavCache.m.has(k)) lavCache.m.set(k,lavouras(t,d)); return lavCache.m.get(k)}
-function partes(t,data){return lavC(t,data).flatMap(g=>g.vars.map(v=>({key:v.p.id,cultura:g.cultura,cultivar:v.cultivar,k:g.k,kv:v.k,area:v.area,p:v.p,ps:v.ps,dap:v.dap,dae:v.dae,emergencia:v.emergencia})))}
-const parteNome=P=>[P.cultura,P.cultivar].filter(Boolean).join(" ")||"Lavoura";
+function partes(t,data){return lavC(t,data).flatMap(g=>g.vars.map(v=>({key:v.p.id,cultura:g.cultura,cultivar:v.cultivar,k:g.k,kv:v.k,rep:v.rep,area:v.area,p:v.p,ps:v.ps,dap:v.dap,dae:v.dae,emergencia:v.emergencia})))}
+const parteNome=P=>([P.cultura,P.cultivar].filter(Boolean).join(" ")||"Lavoura")+(P.rep&&P.p?` · plantio ${brDate(P.p.data).slice(0,5)}`:""); // mesma variedade em datas diferentes: diz qual
 // a lavoura é o principal; o talhão é só onde ela está: "Soja Neo 510 · 40,5 ha do Talhão 1"
 const lavNome=(P,t,area)=>`${parteNome(P)} · ${num(area??P.area)} ha${t?" do "+t:""}`;
 const pdCache={regs:null,m:new Map()};
@@ -212,7 +216,7 @@ function render(){
       const sel=selDe(t,ls), L=sel.P;
       let corpo;
       if(!L){ // Tudo: uma linha por lavoura
-        corpo=ls.map(P=>{const n=numsDe(t,P,r=>naParte(r,t,P)); return `<div class="ci-lav"><div class="ci-l1"><b>${esc(P.cultura)}</b><span>${P.cultivar?esc(P.cultivar)+" · ":""}${num(P.area)} ha</span></div><div class="ci-nums">${n.html}</div></div>`}).join("");
+        corpo=ls.map(P=>{const n=numsDe(t,P,r=>naParte(r,t,P)); return `<div class="ci-lav"><div class="ci-l1"><b>${esc(P.cultura)}</b><span>${P.cultivar?esc(P.cultivar)+" · ":""}${P.rep?`plantio ${brDate(P.p.data).slice(0,5)} · `:""}${num(P.area)} ha</span></div><div class="ci-nums">${n.html}</div></div>`}).join("");
       }else{
         const filtro=r=>naParte(r,t,L), n=numsDe(t,L,filtro), a=n.a, car=a&&Number(a.campos?.carencia)>0?soma(a.data,Number(a.campos.carencia)):null;
         const nome=parteNome(L);
