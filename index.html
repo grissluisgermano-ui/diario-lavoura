@@ -1466,6 +1466,12 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const ZERO_EST=0.0005; // menos de meio mL (ou meio grama) é sobra de arredondamento da dose, não produto
+/* REGRA ÚNICA de falta no estoque (v129): a dose é gravada arredondada (ex. 45 L ÷ 38 ha = 1,184211 L/ha → 45,000018 L),
+   então "precisa" pode passar do saldo por uma sobra de arredondamento. Só é falta acima de 0,05% (mínimo meio mL/g).
+   TODO lugar que compara quantidade com saldo usa faltaEst/folgaEst — nunca 1e-9 nem comparação direta. */
+const folgaEst=q=>Math.max(ZERO_EST,Math.abs(Number(q)||0)*0.0005);
+const faltaEst=(precisa,saldo)=>{const f=(Number(precisa)||0)-(Number(saldo)||0); return f>folgaEst(precisa)?f:0};
+window.folgaEst=folgaEst; window.faltaEst=faltaEst;
 const numP=n=>Math.abs(n)<ZERO_EST?"0":Number(n).toLocaleString("pt-BR",{maximumFractionDigits:4}); // saldo do estoque: mostra os mL/g que sobram
 const brDate=iso=>{const[y,m,d]=iso.split("-");return `${d}/${m}/${y}`};
 const todayISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
@@ -1572,7 +1578,7 @@ function atualizaSaldos(){
         return}
       let usa=""; if(q){const g=c.gs.find(x=>x.k===r.querySelector(".p-embq").dataset.old)||c.gs.find(x=>embMed(x.m)===q.med&&embPor(x.m)>0);
         usa=` · vai usar ${qMedTxt(q.med,q.q)}${g&&g.m.tipo!=="kg"&&embMed(g.m)===q.med?` ≈ ${num(q.q/embPor(g.m))} ${g.m.tipo==="bag"?"bags":"sacos"}`:""}`;
-        const disp=c.gs.filter(g=>embMed(g.m)===q.med).reduce((t,g)=>t+Math.max(g.saldo,0)*embPor(g.m),0); el.classList.toggle("neg",q.q>disp+1e-6); if(q.q>disp+1e-6) usa+=` (faltam ${qMedTxt(q.med,q.q-disp)})`}
+        const disp=c.gs.filter(g=>embMed(g.m)===q.med).reduce((t,g)=>t+Math.max(g.saldo,0)*embPor(g.m),0); el.classList.toggle("neg",faltaEst(q.q,disp)>0); if(faltaEst(q.q,disp)>0) usa+=` (faltam ${qMedTxt(q.med,q.q-disp)})`}
       else{el.classList.remove("neg"); if(un==="sem/m"&&!espForm()) usa=" · informe o espaçamento para calcular"; else usa=" · diga quantas embalagens saíram ou a dose"}
       el.textContent=`Estoque: ${tem}${usa}`;}
     else if(e){const s=resumoProd(e), sd=Math.abs(s.saldo)<ZERO_EST?0:s.saldo;el.textContent=`${e.generico?e.generico+" · ":""}saldo ${numP(sd)} ${e.unidade}${s.programado>0?` · ${numP(s.programado)} ${e.unidade} já programado`:""}`;el.classList.toggle("neg",sd<0||(sd===0&&!editing))}
@@ -2236,14 +2242,14 @@ function consumoEmb(prod,ate,semId){
     if(!(p.produtoId===prod.id||(!p.produtoId&&String(p.nome).toLowerCase()===nomeL))) continue;
     if((p.embs||[]).length){ // saíram estas embalagens (bags, sacos, kg)
       if(ehProg(r)){const t=embsQtd(p); reserva.sem+=t.sem; reserva.kg+=t.kg; continue}
-      usos++; for(const x of p.embs){const g=gs.find(y=>y.k===x.k); const pode=g?Math.max(0,g.entrou-g.usado):0, tira=Math.min(pode,x.q); if(g) g.usado+=tira; if(x.q-tira>1e-9) falta[embMed(x)]+=(x.q-tira)*(x.tipo==="kg"?1:(x.cont||0))}
+      usos++; for(const x of p.embs){const g=gs.find(y=>y.k===x.k); const pode=g?Math.max(0,g.entrou-g.usado):0, tira=Math.min(pode,x.q); if(g) g.usado+=tira; if(x.q-tira>folgaEst(x.q)) falta[embMed(x)]+=(x.q-tira)*(x.tipo==="kg"?1:(x.cont||0))}
       continue}
     const d=typeof p.dose==="number"?p.dose:parseNum(p.dose), q=qtdDose(p.unidade,d,areaTotal(r),espDe(r));
     if(ehProg(r)){if(q) reserva[q.med]+=q.q; continue}
     usos++; if(!q){semConv++; continue}
     let resta=q.q; const ord=[...gs.filter(g=>g.k===p.emb),...gs.filter(g=>g.k!==p.emb)].filter(g=>embMed(g.m)===q.med&&embPor(g.m)>0);
     for(const g of ord){ if(resta<=1e-9) break; const pode=Math.max(0,g.entrou-g.usado)*embPor(g.m); const tira=Math.min(pode,resta); g.usado+=tira/embPor(g.m); resta-=tira }
-    if(resta>1e-6) falta[q.med]+=resta;
+    if(resta>folgaEst(q.q)) falta[q.med]+=resta;
   }
   for(const g of gs){g.saldo=+(g.entrou-g.usado).toFixed(4); if(Math.abs(g.saldo)<1e-6) g.saldo=0}
   return {gs,usos,semConv,falta,reserva};
@@ -4639,7 +4645,7 @@ function faltaNoRegistro(r){
     const f=FATOR[e.unidade]?.[p.unidade], d=typeof p.dose==="number"?p.dose:parseNum(p.dose);
     if(f==null||!(d>0)) continue;
     const q=d*f*areaTotal(r), s=resumoProd(e).saldo;
-    if(q>s+1e-9) out.push(`${e.comercial}: precisa ${num(q)} ${e.unidade}, saldo ${num(s)} ${e.unidade}`);
+    if(faltaEst(q,s)>0) out.push(`${e.comercial}: precisa ${num(q)} ${e.unidade}, saldo ${num(s)} ${e.unidade}`);
   }
   return out;
 }
@@ -4652,8 +4658,8 @@ function renderProgramacao(){
   const nec=necessidades();
   $("#pg-nec-box").hidden=!nec.length;
   $("#pg-nec").innerHTML=nec.length?`<thead><tr><th>Produto</th><th>Precisa</th><th>Saldo</th><th>Situação</th></tr></thead><tbody>`+
-    nec.sort((a,b)=>a.e.comercial.localeCompare(b.e.comercial,"pt-BR")).map(({e,q})=>{const s=resumoProd(e).saldo, falta=q-s;
-      return `<tr><td>${esc(e.comercial)}</td><td>${num(q)} ${e.unidade}</td><td>${num(s)} ${e.unidade}</td><td>${falta>1e-9?`<span class="pill venc">Comprar ${num(falta)} ${e.unidade}</span>`:`<span class="pill ok">OK</span>`}</td></tr>`}).join("")+"</tbody>":"";
+    nec.sort((a,b)=>a.e.comercial.localeCompare(b.e.comercial,"pt-BR")).map(({e,q})=>{const s=resumoProd(e).saldo, falta=faltaEst(q,s);
+      return `<tr><td>${esc(e.comercial)}</td><td>${num(q)} ${e.unidade}</td><td>${num(s)} ${e.unidade}</td><td>${falta>0?`<span class="pill venc">Comprar ${num(falta)} ${e.unidade}</span>`:`<span class="pill ok">OK</span>`}</td></tr>`}).join("")+"</tbody>":"";
   const vis=progs.filter(r=>!fh||(r.talhoes||[]).includes(fh));
   if(!progs.length){$("#pg-lista").innerHTML=`<div class="empty">Nenhuma atividade programada.<br>Toque em <b>+ Programar atividade</b> ou, no Lançar, escolha <b>Programada</b>.</div>`;return}
   if(!vis.length){$("#pg-lista").innerHTML=`<div class="empty">Nenhuma programação para este talhão.</div>`;return}

@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:129,data:"03/12/2026",titulo:"Fim do \"Comprar 0 L\" no estoque",tags:["estoque","programação","comprar","saldo","falta"],
+   texto:"Na Programação, \"Produtos necessários × estoque\" mostrava \"Comprar 0 L\" quando o que precisava era igual ao saldo (ex.: Versatilis 45 L × 45 L). A dose fica gravada com algumas casas e, multiplicada pela área, dá 45,00002 L, e o app tratava essa sobra de arredondamento como falta.\n\nAgora o app inteiro usa uma regra só: diferença menor que 0,05% (ou menos de meio mL/grama) não é falta. Vale para a Programação, para os avisos no Lançar e para as sementes por embalagem.",
+   onde:[{view:"programacao",sel:"#pg-nec-box",l:"Lavoura → Programação → Produtos necessários × estoque"}]},
   {v:128,data:"03/12/2026",titulo:"DAP e \"desde a aplicação anterior\" pela lavoura",tags:["DAP","DAE","DAA","aplicação","lavoura","talhão"],
    texto:"Nos lançamentos (Histórico, tela do talhão e Programação), o Ciclo (DAP/DAE) e o \"Desde a aplicação anterior\" agora contam só a lavoura do lançamento. Antes, num talhão com duas lavouras, o app usava o plantio mais novo e a última aplicação do talhão inteiro. Por isso a 1ª Fungicida da Soja Neo 510 aparecia com 3 DAP e 3 dias, contando a Soja BMX Titanium.\n\nQuando o lançamento é do talhão todo, aparece o DAP de cada lavoura.",
    onde:[{view:"historico",l:"Lavoura → Histórico"}]},

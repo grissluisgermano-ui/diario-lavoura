@@ -18,7 +18,7 @@ const ehDoEstoque=(p,e)=>p.produtoId===e.id||(!p.produtoId&&norm(p.nome)===norm(
 /* folga de arredondamento: dose gravada com 4 casas (ex. 6 L ÷ 38 ha = 0,1579 L/ha → 6,0002 L) não é falta de produto */
 /* quantidade sem arredondar: abaixo de 1 kg/1 L mostra em g/mL (ex. "falta 12 g") */
 const qtd=(q,un)=>{const a=Math.abs(q); if(a>0&&a<1&&(un==="kg"||un==="L")) return `${Number(q*1000).toLocaleString("pt-BR",{maximumFractionDigits:1})} ${un==="kg"?"g":"mL"}`; return `${numP(q)} ${un}`};
-const folga=q=>Math.max(0.0005,Math.abs(q||0)*0.0005);
+const folga=q=>window.folgaEst?window.folgaEst(q):Math.max(0.0005,Math.abs(q||0)*0.0005); // a mesma regra do index.html (faltaEst/folgaEst)
 /* Saldo de um produto ao fim de uma data (entradas até a data − usos executados até a data), sem contar um registro */
 function saldoNaData(e,data,semId){
   let s=(e.entradas||[]).filter(x=>!x.data||x.data<=data).reduce((t,x)=>t+(Number(x.quantidade)||0),0);
