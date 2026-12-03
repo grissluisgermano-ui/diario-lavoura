@@ -466,7 +466,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .areas{display:flex;flex-direction:column;gap:6px;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .areas-head{font-size:.78rem;color:var(--muted)}
 .area-row{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;align-items:center}
-.area-partes{margin:-2px 0 6px}.area-partes .lbl{display:block;font-size:.78rem;color:var(--muted,#666);margin:2px 0 4px}.area-partes .chips{gap:6px}.area-partes .chip small{opacity:.75;margin-left:3px}
+.areas-div{background:#fff7e0;border:1px solid #ecd9a0;border-radius:8px;padding:8px 10px;margin:6px 0}.area-partes{margin:-2px 0 6px}.area-partes .lbl{display:block;font-size:.78rem;color:var(--muted,#666);margin:2px 0 4px}.area-partes .chips{gap:6px}.area-partes .chip small{opacity:.75;margin-left:3px}
 .area-row .nome{font-weight:500;display:flex;gap:8px;align-items:center;min-width:0}
 .area-row input{padding:7px 10px;text-align:right;font-family:var(--f-mono);background:var(--surface)}
 .area-row .de{color:var(--muted);font-size:.82rem;font-family:var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -2657,6 +2657,7 @@ function atualizaAreas(){
   $("#areas").querySelectorAll(".area-row").forEach(r=>{const n=r.dataset.n,a=areasSel[n];
     r.querySelector(".tag").hidden=!(a>0&&a<haDe(n)); if(a>0) tot+=a});
   const s=$("#areas-sum"); if(s) s.textContent=num(tot)+" ha";
+  try{notaDivisao()}catch(e){console.error(e)}
 }
 const areaTotal=r=>(r.talhoes||[]).reduce((s,n)=>s+(Number(r.areas?.[n])||haDe(n)),0);
 function renderCampos(vals){
@@ -2746,6 +2747,51 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#lb").hidden) f
 function flash(msg){$("#toast").textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(()=>$("#toast").textContent="",3500)}
 
 $("#f-data").addEventListener("change",()=>{if(talhoesSel.size&&tipo!=="chuva") renderAreas()});
+/* ---------- v127: lançamento executado em vários talhões ou várias lavouras vira um lançamento para cada um ----------
+   Ex.: fungicida no Talhão 1 (Neo 510, 40,5 ha) e no Talhão 2 (49 ha) no mesmo lançamento → dois lançamentos executados,
+   mesmos produtos e doses, cada um com a sua área (o estoque baixa a mesma soma). Programado continua um só. */
+const TIPOS_DIV=new Set(["aplicacao","adubacao","mecanizacao"]);
+function planoDivisao(doc){
+  if(!TIPOS_DIV.has(doc.tipo)) return null;
+  const pecas=[];
+  for(const t of doc.talhoes||[]){
+    const ha=haDe(t), a=Number(doc.areas?.[t])||ha, ex=doc.partes?.[t], ps=window.ciPartes?window.ciPartes(t,doc.data):[];
+    const livre=Math.max(0,ha-ps.reduce((s,P)=>s+P.area,0));
+    let ids=null, todo=false;
+    if(Array.isArray(ex)) ids=ex;
+    else if(ps.length>=2&&(ex==="todo"||a>=ha-0.5||a>=ps.reduce((s,P)=>s+P.area,0)-0.5)){ids=ps.map(P=>P.key); todo=true} // cobre todas as lavouras do talhão
+    if(ids&&ids.length>1){
+      let it=ids.map(k=>({k,area:k==="livre"?livre:(ps.find(P=>P.key===k)?.area||0),P:ps.find(P=>P.key===k)||null}));
+      const soma=it.reduce((s,x)=>s+x.area,0);
+      if(todo){const resto=a-soma; if(resto>0.5) it.push({k:"livre",area:resto,P:null})}
+      else if(soma>0&&Math.abs(soma-a)>0.05) it.forEach(x=>x.area=x.area*a/soma);
+      for(const x of it) if(x.area>0.005) pecas.push({t,area:+x.area.toFixed(2),k:x.k,P:x.P,ps});
+    }else pecas.push({t,area:a,k:Array.isArray(ex)?ex[0]:ex||null,P:Array.isArray(ex)&&ex.length===1?ps.find(P=>P.key===ex[0])||null:null,ps});
+  }
+  return pecas.length>1?pecas:null;
+}
+function docsDivididos(doc,pecas){
+  const g="dv"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  return pecas.map((x,i)=>{const d=JSON.parse(JSON.stringify(doc));
+    d.talhoes=[x.t]; d.areas={[x.t]:x.area};
+    if(x.k) d.partes={[x.t]:x.k==="todo"?"todo":[x.k]}; else delete d.partes;
+    // cultura da lavoura daquela parte (fungicida no Talhão 1 soja e no Talhão 2 milho: cada um com a sua)
+    const L=x.P?[x.P]:(x.ps||[]).filter(P=>x.area>=haDe(x.t)-0.5||Math.abs(P.area-x.area)<=Math.max(0.5,x.area*0.03));
+    let cs=[...new Set(L.map(P=>P.cultura).filter(Boolean))];
+    if(!cs.length){const ct=[...new Set((x.ps||[]).map(P=>P.cultura).filter(Boolean))]; if(ct.length===1&&x.k!=="livre") cs=ct; else if(ct.length&&d.campos?.cultura&&!ct.includes(d.campos.cultura)) delete d.campos.cultura}
+    if(cs.length===1&&d.campos) d.campos.cultura=cs[0];
+    if(d.custoHa!=null) d.custoTotal=+(Number(d.custoHa)*x.area).toFixed(2);
+    if(d.custoHaLiq!=null) d.custoTotalLiq=+(Number(d.custoHaLiq)*x.area).toFixed(2);
+    d.divGrupo=g; d.divParte=`${i+1}/${pecas.length}`;
+    return d});
+}
+const pecaTxt=x=>`${x.t}${x.P?" · "+window.ciParteNome(x.P):x.k==="livre"?" · área livre":""} (${num(x.area)} ha)`;
+function notaDivisao(){
+  let n=$("#areas-div"); if(!n){n=document.createElement("p"); n.id="areas-div"; n.className="note areas-div"; $("#areas").after(n)}
+  const pl=tipo!=="chuva"&&talhoesSel.size?planoDivisao({tipo,data:$("#f-data").value||todayISO(),talhoes:TALHOES.map(t=>t.n).filter(x=>talhoesSel.has(x)),areas:{...areasSel},partes:{...partesSel}}):null;
+  n.hidden=!pl; if(!pl) return;
+  n.innerHTML=`✂️ ${situacao==="programada"?"Fica uma programação só. Quando for executada, vira":"Ao salvar, vira"} <b>${pl.length} lançamentos</b>, um para cada talhão/lavoura, com os mesmos produtos e doses: ${pl.map(x=>esc(pecaTxt(x))).join(" · ")}.`;
+}
 $("#view-lancar").addEventListener("submit",async e=>{
   e.preventDefault();
   if(!col){flash("Sem conexão com o banco de dados.");return}
@@ -2786,7 +2832,17 @@ $("#view-lancar").addEventListener("submit",async e=>{
   body.fotos=fotosForm.filter(f=>f.id).map(f=>f.id);
   $("#salvar").disabled=true;
   try{
-    if(editing){const old=registros.find(r=>r.id===editing); body.criadoEm=old?.criadoEm||new Date().toISOString(); await col.doc(editing).set(body);
+    const plano=tipo!=="chuva"&&body.situacao==="executada"?planoDivisao(body):null;
+    if(plano){ // um lançamento para cada talhão/lavoura
+      const old=editing?registros.find(r=>r.id===editing):null; body.criadoEm=old?.criadoEm||new Date().toISOString();
+      const ds=docsDivididos(body,plano);
+      if(editing) await col.doc(editing).set(ds[0]); else await col.add(ds[0]);
+      for(const d of ds.slice(1)) await col.add(d);
+      novasFotos.clear(); const voltaEs=esVolta; resetForm(); if(!old){$("#f-data").value=data; fimNota()}
+      flash(`Salvo em ${ds.length} lançamentos: ${plano.map(pecaTxt).join(" · ")}.`); window.ponte?.aviso?.(`Lançamento dividido em ${ds.length}: um para cada talhão/lavoura.`,true);
+      if(voltaEs){esVolta=null; esAbrir(voltaEs)}
+    }
+    else if(editing){const old=registros.find(r=>r.id===editing); body.criadoEm=old?.criadoEm||new Date().toISOString(); await col.doc(editing).set(body);
       novasFotos.clear(); for(const id of (old?.fotos||[])) if(!body.fotos.includes(id)) assets?.delete(id).catch(()=>{});
       resetForm(); flash("Registro atualizado."); if(esVolta){const v=esVolta; esVolta=null; esAbrir(v); window.ponte?.aviso?.("Registro atualizado. O saldo do produto já foi recalculado.",true)}}
     else{body.criadoEm=new Date().toISOString(); await col.add(body); novasFotos.clear(); const keepDate=data; resetForm(); $("#f-data").value=keepDate; fimNota(); flash("Registro salvo.")}
@@ -4535,6 +4591,7 @@ function setSituacao(s){
   situacao=s;
   $("#sit").innerHTML=[["executada","Executada"],["programada","Programada"]].map(([k,l])=>`<button type="button" class="chip sit-chip ${k}" aria-pressed="${k===s}" data-k="${k}"><span class="dot"></span>${l}</button>`).join("");
   $("#sit").querySelectorAll("button").forEach(b=>b.onclick=()=>setSituacao(b.dataset.k));
+  try{notaDivisao()}catch{}
   $("#sit-hint").textContent=s==="programada"?"Fica na aba Programação e não dá baixa no estoque até ser executada.":"";
   $("#f-data-l").textContent=s==="programada"?"Início previsto":"Data (ou início)"; $("#f-fim-l").textContent=s==="programada"?"Até (previsto, se mais de um dia)":"Até (se levou mais de um dia)";
   if(!editing) $("#salvar").textContent=s==="programada"?"Salvar programação":"Salvar registro";
@@ -4601,7 +4658,9 @@ async function executar(b){
   doc.situacao="executada"; doc.dataProgramada=r.data; doc.executadoEm=new Date().toISOString();
   if(doc.campos?.produtos?.length){custoAnterior={}; const c=custosDoRegistro(doc.campos.produtos.map(({custoUnit,unidadeEst,custoHa,custoUnitLiq,custoHaLiq,...p})=>p),areaTotal(doc),espDe(doc));
     doc.campos={...doc.campos,produtos:c.ps}; doc.custoHa=c.custoHa; doc.custoTotal=c.custoTotal; doc.semCusto=c.semCusto; if(c.custoHaLiq!=null){doc.custoHaLiq=c.custoHaLiq;doc.custoTotalLiq=c.custoTotalLiq}else{delete doc.custoHaLiq;delete doc.custoTotalLiq}}
-  try{await col.doc(id).set(doc)}catch{b.disabled=false;b.textContent="Falhou, tente de novo";delete b.dataset.armed}
+  try{const pl=planoDivisao(doc);
+    if(pl){const ds=docsDivididos(doc,pl); await col.doc(id).set(ds[0]); for(const d of ds.slice(1)) await col.add(d); window.ponte?.aviso?.(`Executada e dividida em ${ds.length} lançamentos: ${pl.map(pecaTxt).join(" · ")}.`,true)}
+    else await col.doc(id).set(doc)}catch{b.disabled=false;b.textContent="Falhou, tente de novo";delete b.dataset.armed}
 }
 
 /* ---------- Custo da aplicação ---------- */

@@ -24,6 +24,9 @@
   const areaProp=()=>TALHOES.reduce((a,t)=>a+(Number(t.ha)||0),0);
   const brC=v=>typeof brlC==="function"?brlC(v):brl(v);
 
+  // o lançamento é desta lavoura (variedade) no talhão? (ciclo.js: área + cultura + data, ou a lavoura escolhida no Lançar)
+  const daLav=(r,t,L)=>{if(!L.pai||!window.ciParteDe) return true; const k=window.ciParteDe(r,t); return k===null||k.some(id=>L.psIds.has(id))};
+  const kLav=(r,t,L)=>L.pai&&window.ciParteDe?window.ciParteDe(r,t):undefined;
   /* ---------- as lavouras ---------- */
   function lista(){
     const g=new Map();
@@ -31,7 +34,12 @@
       const k=nk(p.campos.cultura)+"|"+sfReg(p);
       (g.get(k)||g.set(k,{cultura:normCult(p.campos.cultura),sy:sfReg(p),ps:[]}).get(k)).ps.push(p);
     }
-    const ls=[...g.values()];
+    let ls=[...g.values()];
+    // v127: cultura com mais de uma variedade na mesma safra → cada variedade é uma lavoura (Soja Neo 510 · Soja BMX Titanium);
+    // a lavoura da cultura inteira ("todas as variedades") continua, para o resultado junto
+    for(const G of [...ls]){const cvs=[...new Set(G.ps.map(p=>nk(p.campos?.cultivar)))]; if(cvs.length<2) continue;
+      G.subs=cvs.map(cv=>({cultura:G.cultura,sy:G.sy,cv,cultivar:G.ps.find(p=>nk(p.campos?.cultivar)===cv)?.campos?.cultivar||"",ps:G.ps.filter(p=>nk(p.campos?.cultivar)===cv),pai:G}));
+      ls.push(...G.subs)}
     for(const L of ls){
       L.ps.sort((a,b)=>a.data.localeCompare(b.data));
       L.talhoes=[...new Set(L.ps.flatMap(p=>p.talhoes||[]))];
@@ -40,12 +48,14 @@
       L.plantio=L.ps[0].data;
       L.inicio=L.ps.reduce((m,p)=>{const i=p.campos?.inicio&&p.campos.inicio<p.data?p.campos.inicio:p.data; return i<m?i:m},L.plantio);
       L.cultivares=[...new Set(L.ps.map(p=>p.campos?.cultivar).filter(Boolean))];
-      L.id=nk(L.cultura)+"_"+L.sy;
+      L.id=nk(L.cultura)+"_"+L.sy+(L.pai?"_"+(L.cv||"sem").replace(/[^a-z0-9]+/g,"-"):"");
+      L.psIds=new Set(L.ps.map(p=>p.id));
+      L.nome=L.pai?`${L.cultura} · ${L.cultivar||"sem variedade"}`:L.subs?`${L.cultura} (todas as variedades)`:L.cultura;
     }
     // colheitas e fim: colheita da mesma cultura (ou sem cultura) nos talhões, depois do plantio e antes da próxima lavoura da mesma cultura
     for(const L of ls){
-      const prox=ls.filter(M=>M!==L&&nk(M.cultura)===nk(L.cultura)&&M.plantio>L.plantio).sort((a,b)=>a.plantio.localeCompare(b.plantio))[0];
-      L.cols=registros.filter(r=>r.tipo==="colheita"&&exec(r)&&r.data>=L.plantio&&(!prox||r.data<prox.plantio)&&L.talhoes.some(t=>tem(r,t))&&(!r.campos?.cultura||nk(r.campos.cultura)===nk(L.cultura))).sort((a,b)=>a.data.localeCompare(b.data));
+      const B=L.pai||L, prox=ls.filter(M=>!M.pai&&M!==B&&nk(M.cultura)===nk(L.cultura)&&M.plantio>B.plantio).sort((a,b)=>a.plantio.localeCompare(b.plantio))[0];
+      L.cols=registros.filter(r=>r.tipo==="colheita"&&exec(r)&&r.data>=L.plantio&&(!prox||r.data<prox.plantio)&&L.talhoes.some(t=>tem(r,t)&&daLav(r,t,L))&&(!r.campos?.cultura||nk(r.campos.cultura)===nk(L.cultura))).sort((a,b)=>a.data.localeCompare(b.data));
       const enc=L.ps.map(p=>p.campos?.encerrada).filter(Boolean).sort().pop();
       L.fim=L.cols.length?L.cols[L.cols.length-1].data:enc||null;
       L.colhida=L.cols.length>0; L.encerrada=!L.colhida&&!!enc;
@@ -56,27 +66,30 @@
     const COB=/aveia|nabo|braqui|brachi|centeio|ervilhaca|crotal|milheto|mourisco|tremo|azevem|cobertura/;
     for(const L of ls){
       let f=L.fim;
-      if(!f&&COB.test(nk(L.cultura))){const q=ls.filter(M=>M!==L&&nk(M.cultura)!==nk(L.cultura)&&M.plantio>L.plantio&&M.talhoes.some(t=>L.talhoes.includes(t))).map(M=>M.inicio).sort()[0]; if(q) f=q}
+      if(!f&&COB.test(nk(L.cultura))){const q=ls.filter(M=>M!==L&&!M.pai&&nk(M.cultura)!==nk(L.cultura)&&M.plantio>L.plantio&&M.talhoes.some(t=>L.talhoes.includes(t))).map(M=>M.inicio).sort()[0]; if(q) f=q}
       L.ocupaAte=f||todayISO();
     }
-    return ls.sort((a,b)=>b.plantio.localeCompare(a.plantio));
+    const base=ls.filter(M=>!M.pai).sort((a,b)=>b.plantio.localeCompare(a.plantio));
+    return base.flatMap(M=>M.subs?[M,...M.subs.sort((a,b)=>b.area-a.area)]:[M]);
   }
 
   /* ---------- o resultado de uma lavoura ---------- */
   function calcula(L){
-    const ls=lista(), hoje=todayISO(), fim=L.fim||hoje, ini=L.inicio, kc=nk(L.cultura);
-    const outras=ls.filter(M=>M.id!==L.id);
+    const todas=lista(), hoje=todayISO(), fim=L.fim||hoje, ini=L.inicio, kc=nk(L.cultura);
+    const ls=todas.filter(M=>!M.subs), meus=L.subs||[L]; // rateio: cada variedade conta uma vez
+    const outras=ls.filter(M=>!meus.some(x=>x.id===M.id));
     // atividades
     const ativ=[];
     for(const r of registros){
       if(r.tipo==="chuva"||!exec(r)||r.data<ini||r.data>fim) continue;
       if(r.tipo==="colheita") continue; // colheitas vêm de L.cols
-      const ts=(r.talhoes||[]).filter(t=>L.talhoes.includes(t)); if(!ts.length) continue;
+      const ts=(r.talhoes||[]).filter(t=>L.talhoes.includes(t)&&daLav(r,t,L)); if(!ts.length) continue;
       const c=nk(cuReg(r));
       let fr=1, obs="";
       if(c&&c!==kc) continue;
-      if(!c){ // sem cultura: divide entre as lavouras que estavam no talhão nessa data
-        const n=1+outras.filter(M=>ts.some(t=>M.talhoes.includes(t))&&M.inicio<=r.data&&(!M.fim||M.fim>=r.data)).length;
+      const dela=L.pai&&ts.some(t=>{const k=kLav(r,t,L); return Array.isArray(k)&&k.length});
+      if(!c&&!dela){ // sem cultura: divide entre as lavouras que estavam no talhão nessa data
+        const n=1+outras.filter(M=>!(L.pai&&M.pai===L.pai)&&ts.some(t=>M.talhoes.includes(t))&&M.inicio<=r.data&&(!M.fim||M.fim>=r.data)).length;
         fr=1/n; if(n>1) obs=`sem cultura informada: dividido entre ${n} lavouras`;
       }
       const v=ts.reduce((a,t)=>a+(Number(r.custoHaLiq??r.custoHa)||0)*Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)*fr;
@@ -99,10 +112,14 @@
     const c1=L.cols[0]?.data, ate=L.prox?.cols?.[0]?.data||L.prox?.plantio||null;
     const vendasTodas=(typeof graos!=="undefined"?graos:[]).filter(m=>m.tipo==="venda"&&nk(m.cultura)===kc&&c1&&m.data>=c1&&(!ate||m.data<ate));
     const vendas=vendasTodas.filter(m=>(m.titular||"lavoura")==="lavoura");
-    const vSc=vendas.reduce((a,m)=>a+m.sacas,0), vVal=vendas.reduce((a,m)=>a+(Number(m.valorTotal)||0),0), vComValor=vendas.filter(m=>Number(m.valorTotal)>0);
+    const vSc0=vendas.reduce((a,m)=>a+m.sacas,0), vVal0=vendas.reduce((a,m)=>a+(Number(m.valorTotal)||0),0), vComValor=vendas.filter(m=>Number(m.valorTotal)>0);
     const preco=vComValor.length?vComValor.reduce((a,m)=>a+Number(m.valorTotal),0)/vComValor.reduce((a,m)=>a+m.sacas,0):null;
-    const arrSc=(typeof graos!=="undefined"?graos:[]).filter(m=>m.tipo==="arrendamento"&&nk(m.cultura)===kc&&c1&&m.data>=c1&&(!ate||m.data<ate)).reduce((a,m)=>a+m.sacas,0);
+    const arrSc0=(typeof graos!=="undefined"?graos:[]).filter(m=>m.tipo==="arrendamento"&&nk(m.cultura)===kc&&c1&&m.data>=c1&&(!ate||m.data<ate)).reduce((a,m)=>a+m.sacas,0);
     const scGalpao=kgGalpao/60;
+    // variedade: fica com a parte das vendas da cultura pela produção dela (antes da colheita, pela área)
+    let parte=1;
+    if(L.pai){const P=calcProd(L.pai), M=calcProd(L); parte=P>0?M/P:(L.pai.area?L.area/L.pai.area:1)}
+    const vSc=vSc0*parte, vVal=vVal0*parte, arrSc=arrSc0*parte;
     const resta=Math.max(0,scLav-scGalpao-vSc-arrSc);
 
     // Financeiro
@@ -118,7 +135,7 @@
       if(totHD[sy]==null){
         // antes do 1º registro de lavoura no app não se sabe o que estava plantado: conta a propriedade toda ocupada nesse pedaço da safra
         const a0=`${sy}-07-01`, ap=ls.reduce((m,M)=>M.inicio<m?M.inicio:m,"9999"), semReg=ap>a0?Math.min(365,dias(a0,ap))*(areaProp()||0):0;
-        totHD[sy]=ls.reduce((a,M)=>a+haDias(M,sy),0)+semReg; meuHD[sy]=haDias(L,sy); semRegHD[sy]=semReg}
+        totHD[sy]=ls.reduce((a,M)=>a+haDias(M,sy),0)+semReg; meuHD[sy]=meus.reduce((a,M)=>a+haDias(M,sy),0); semRegHD[sy]=semReg}
       return totHD[sy]>0?v*meuHD[sy]/totHD[sy]:0};
     if(F){
       for(const l of F.lanc()){
@@ -128,10 +145,10 @@
         let v=Number(F.vp(l))||0; if(pp==="financ") v=Number(F.jurosDe(l))||0; if(!(v>0)) continue;
         const org=String(l.origem||"");
         if(org.startsWith("nfv|")){ // imposto retido numa venda de grãos
-          const ch=org.slice(4); if(vendaIds.has("nfv_"+ch)){dir.push({l,d,v,como:"retido na venda"}); dirT+=v} continue}
+          const ch=org.slice(4); if(vendaIds.has("nfv_"+ch)){const q=v*parte; dir.push({l,d,v:q,como:"retido na venda"+(parte<1?` (parte desta variedade: ${num(parte*100)}%)`:"")}); dirT+=q} continue}
         if(F.insumo(l.categoria)&&ins>0) continue; // insumos já estão nas atividades
         const c=nk(l.cultura), ts=(l.talhoes||[]);
-        if(c){ if(c===kc&&d>=ini&&(!ate||d<ate)&&(l.safra==null||l.safra===""||+l.safra===L.sy||d<=fim)){dir.push({l,d,v,como:"cultura marcada"}); dirT+=v} continue }
+        if(c){ if(c===kc&&d>=ini&&(!ate||d<ate)&&(l.safra==null||l.safra===""||+l.safra===L.sy||d<=fim)){const fa=L.pai&&L.pai.area?L.area/L.pai.area:1, q=v*fa; dir.push({l,d,v:q,como:"cultura marcada"+(fa<1?` (pela área: ${num(fa*100)}%)`:"")}); dirT+=q} continue }
         if(ts.length){const tl=ts.filter(t=>L.talhoes.includes(t)); if(tl.length&&d>=ini&&d<=fim){const a=ts.reduce((x,t)=>x+haDe(t),0)||1, p=v*tl.reduce((x,t)=>x+(L.areaT[t]||0),0)/a; dir.push({l,d,v:p,como:"talhão marcado"}); dirT+=p} continue}
         const p=parteGeral(v,d); if(p>0.005){ger.push({l,d,v:p,tot:v}); gerT+=p}
       }
@@ -145,8 +162,11 @@
 
     const custo=ins+dirT+gerT;
     const safras=Object.keys(totHD).filter(y=>totHD[y]>0).map(y=>({sy:+y,meu:meuHD[y],tot:totHD[y],sem:semRegHD[y],pct:meuHD[y]/totHD[y]})).sort((a,b)=>a.sy-b.sy);
-    return {safras,L,ini,fim,diasL,totA,ativ,ins,dir,dirT,ger,gerT,custo,sc,scLav,scFunc,porTit,scGalpao,kgGalpao,vendas,vSc,vVal,preco,arrSc,resta,emAndamento:!L.fim};
+    return {safras,L,ini,fim,diasL,totA,ativ,ins,dir,dirT,ger,gerT,custo,sc,scLav,scFunc,porTit,scGalpao,kgGalpao,vendas,vSc,vVal,preco,arrSc,resta,parte,emAndamento:!L.fim};
   }
+  // sacas colhidas (romaneios) da lavoura, pela área dela em cada colheita
+  function calcProd(L){let sc=0; for(const c of L.cols||[]){const at=Object.values(c.areas||{}).reduce((a,b)=>a+(Number(b)||0),0)||1, aqui=(c.talhoes||[]).filter(t=>L.talhoes.includes(t)).reduce((a,t)=>a+areaT(c,t),0), fr=Math.min(1,aqui/at)||1;
+    for(const rm of c.romaneios||[]) sc+=(Number(rm.sacas)||0)*fr} return sc}
 
   /* ---------- tela ---------- */
   let aberto=null, verTudo={};
@@ -166,7 +186,7 @@
     const titTxt=Object.entries(x.porTit).filter(([,v])=>v>0.005).map(([t,v])=>`${esc(titNome(t))} ${num(v)} sc`).join(" · ");
     return `<div class="rlv-bar"><button type="button" class="btn ghost" id="rlv-volta">‹ Voltar</button><span class="rlv-bar-t">Resultado da lavoura</span><button type="button" class="btn" id="rlv-print">🖨 Imprimir / PDF</button></div>
     <div class="rlv-corpo">
-      <h2>${esc(L.cultura)}${L.cultivares.length?` <small>${esc(L.cultivares.join(", "))}</small>`:""}</h2>
+      <h2>${esc(L.pai?L.nome:L.cultura)}${!L.pai&&L.cultivares.length?` <small>${esc(L.cultivares.join(", "))}</small>`:""}</h2>
       <p class="note">${esc(L.talhoes.map(t=>`${t} (${num(L.areaT[t])} ha)`).join(" · "))} · ${num(L.area)} ha · safra do plantio ${safraLab(L.sy)}<br>
         ${L.inicio<L.plantio?`Início do manejo ${brDate(L.inicio)} · `:""}plantio ${brDate(L.plantio)} · ${L.colhida?`colheita até ${brDate(L.fim)}`:L.encerrada?`encerrada em ${brDate(L.fim)}`:"ainda no campo"} · ${x.diasL} dias</p>
       ${x.emAndamento?`<p class="falta">Lavoura ainda no campo: os números vão mudar até a colheita e a venda.</p>`:""}
@@ -193,7 +213,7 @@
         ${x.scFunc>0.005?row("Parte dos funcionários","não é receita da Lavoura",`${num(x.scFunc)} sc`,""):""}
         ${x.kgGalpao>0?row("Guardado no galpão","semente própria, vai para o estoque pelo custo",`${num(x.kgGalpao)} kg`,`${num(x.scGalpao)} sc`):""}
         ${x.arrSc>0?row("Pago de arrendamento em sacas","",`${num(x.arrSc)} sc`,""):""}
-        ${row("Vendido pela Lavoura",x.vendas.map(m=>`${brDate(m.data)}: ${num(m.sacas)} sc${m.local?" em "+esc(m.local):""}${Number(m.valorTotal)>0?` a ${brl(m.valorTotal/m.sacas)}`:" sem valor"}${m.contrato?` · ${esc(m.contrato)}`:""}`).join("<br>"),`${num(x.vSc)} sc`,brC(x.vVal))}
+        ${x.parte<1?`<p class="note">A venda é da ${esc(L.cultura)} toda; esta variedade fica com ${num(x.parte*100)}% (${x.sc>0?"pela produção":"pela área, até a colheita"}).</p>`:""}${row("Vendido pela Lavoura",x.vendas.map(m=>`${brDate(m.data)}: ${num(m.sacas)} sc${m.local?" em "+esc(m.local):""}${Number(m.valorTotal)>0?` a ${brl(m.valorTotal/m.sacas)}`:" sem valor"}${m.contrato?` · ${esc(m.contrato)}`:""}`).join("<br>"),`${num(x.vSc)} sc`,brC(x.vVal))}
         ${x.resta>0.05?row("Ainda no depósito (Lavoura)","",`${num(x.resta)} sc`,est?"≈ "+brC(est):""):""}
       </div>
 
@@ -238,7 +258,7 @@
     if(!box){box=document.createElement("div"); box.id="rlv-box"; box.className="pn-card rlv-box"; const k=document.getElementById("rsf-kpis"); (k?k.parentNode:v).insertBefore(box,k?k.nextSibling:null)}
     const ls=lista();
     box.innerHTML=`<h3>Resultado de cada lavoura <small>do manejo antes do plantio até a venda, sem cortar pela safra</small></h3>
-      ${ls.length?`<div class="rlv-lista">${ls.map(L=>`<button type="button" class="rlv-it" data-rl="${L.id}"><b>${esc(L.cultura)}</b> <span>${esc(L.talhoes.join(", "))} · ${num(L.area)} ha · plantio ${brDate(L.plantio)}</span><em class="${L.colhida?"ok":L.encerrada?"":"campo"}">${L.colhida?`colhida ${brDate(L.fim)}`:L.encerrada?"encerrada":"no campo"}</em></button>`).join("")}</div>`
+      ${ls.length?`<div class="rlv-lista">${ls.map(L=>`<button type="button" class="rlv-it${L.pai?" rlv-sub":""}" data-rl="${L.id}"><b>${esc(L.pai?"↳ "+(L.cultivar||"sem variedade"):L.nome)}</b> <span>${esc(L.talhoes.join(", "))} · ${num(L.area)} ha · plantio ${brDate(L.plantio)}</span><em class="${L.colhida?"ok":L.encerrada?"":"campo"}">${L.colhida?`colhida ${brDate(L.fim)}`:L.encerrada?"encerrada":"no campo"}</em></button>`).join("")}</div>`
         :`<p class="note">Nenhum plantio lançado ainda.</p>`}`;
     box.querySelectorAll("[data-rl]").forEach(b=>b.onclick=()=>abre(b.dataset.rl));
   }

@@ -60,3 +60,4 @@ body.rlv-aberto{overflow:hidden}
 .rlv-l.rlv-oculta{display:none}
 .rlv-impr-nota{margin-left:10px;font-size:.8rem;color:var(--muted)}
 @media print{.rlv-l.rlv-oculta{display:flex!important}#rlv-mais,.rlv-impr-nota{display:none!important}}
+.rlv-it.rlv-sub{margin-left:18px;border-style:dashed}
