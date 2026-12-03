@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:126,data:"03/12/2026",titulo:"Cada lavoura do talhão separada",tags:["talhão","lavoura","variedade","agrônomo","enviar","área","partes"],
+   texto:"O talhão agora é só o lugar. Dentro dele, cada lavoura (cultura + variedade, com a sua área) fica separada. Exemplo: no Talhão 1, a Soja Neo 510 (40,5 ha) e a Soja BMX Titanium (38 ha).\n\n- Lançar: ao escolher o talhão aparece \"Em qual lavoura?\". Toque na lavoura e a área já vem certa. Também tem \"Área livre / a plantar\" (dessecação antes do plantio) e \"Talhão todo\".\n- Tela do talhão (Painel → Talhões hoje): botões com cada lavoura. Escolhendo uma, aparecem só os lançamentos dela, com DAP, custo e chuva dela.\n- Enviar ao agrônomo: escolha na janela qual lavoura vai na mensagem (uma ou mais).\n\nOs lançamentos antigos foram separados pela área e pela cultura de cada um. A dessecação de 38 ha da resteva da cevada, por exemplo, ficou com a Titanium, e não com a Neo 510.",
+   onde:[{view:"painel",sel:"#ci-box",l:"Painel → Talhões hoje"},{view:"lancar",sel:"#areas",l:"Lavoura → Lançar → área do talhão"}]},
   {v:125,data:"02/12/2026",titulo:"Pontos: de quem são e pagamento agendado",tags:["pontos","fideliza","pagamento","agendar","vencimento"],
    texto:"No pagamento com pontos (Financeiro → Contas → Pagar → 🎁 Paguei com pontos) agora tem:\n\n- \"Pontos de quem\": Luis, Mariangélica ou Nestor (ou outro nome).\n- A data já vem com o vencimento da duplicata. Assim dá para lançar hoje um pagamento que os pontos só vão fazer no vencimento. Até essa data a conta mostra \"🎁 Pontos agendados\" e não aparece como conta a pagar em dinheiro. Para pagar na hora, toque em \"Usar hoje\".",
    onde:[{view:"fin_contas",l:"Financeiro → Contas → Pagar → 🎁 Paguei com pontos"}]},

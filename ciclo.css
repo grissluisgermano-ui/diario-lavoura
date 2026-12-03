@@ -86,3 +86,5 @@ body.ct-aberto{overflow:hidden}
 .ci-fimw label{display:flex;align-items:center;gap:6px;font-size:.85rem;text-transform:none;letter-spacing:0}
 .ci-fimw input{width:auto}
 .ci-desf{display:block;margin-top:4px;font-size:.8rem}
+/* lavoura do lançamento na tela do talhão (Tudo) */
+.ct-parte{font-size:.78rem;font-weight:600;color:var(--verde,#2e6b34);margin:.5rem 0 -.2rem .2rem}

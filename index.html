@@ -466,6 +466,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .areas{display:flex;flex-direction:column;gap:6px;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .areas-head{font-size:.78rem;color:var(--muted)}
 .area-row{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;align-items:center}
+.area-partes{margin:-2px 0 6px}.area-partes .lbl{display:block;font-size:.78rem;color:var(--muted,#666);margin:2px 0 4px}.area-partes .chips{gap:6px}.area-partes .chip small{opacity:.75;margin-left:3px}
 .area-row .nome{font-weight:500;display:flex;gap:8px;align-items:center;min-width:0}
 .area-row input{padding:7px 10px;text-align:right;font-family:var(--f-mono);background:var(--surface)}
 .area-row .de{color:var(--muted);font-size:.82rem;font-family:var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -2616,21 +2617,39 @@ function renderTalhoes(){
   renderAreas();
 }
 /* ---------- Área por talhão (aplicação parcial) ---------- */
-let areasSel={};
+let areasSel={}, partesSel={}; // partesSel[talhão] = [ids dos plantios] | "todo" | ["livre"] (lavoura escolhida no Lançar)
 const haDe=n=>TALHOES.find(t=>t.n===n)?.ha??0;
 const parseNum=s=>{s=String(s).trim();return s===""?NaN:Number(s.includes(",")?s.replace(/\./g,"").replace(",","."):s)};
 function renderAreas(){
   const sel=TALHOES.map(t=>t.n).filter(n=>talhoesSel.has(n));
   for(const n of Object.keys(areasSel)) if(!talhoesSel.has(n)) delete areasSel[n];
+  for(const n of Object.keys(partesSel)) if(!talhoesSel.has(n)) delete partesSel[n];
   for(const n of sel) if(areasSel[n]==null) areasSel[n]=haDe(n);
   const box=$("#areas"); box.hidden=!sel.length;
   if(!sel.length){box.innerHTML="";prodTotais();return}
-  box.innerHTML=`<div class="areas-head">Área trabalhada em cada talhão. Ajuste se a operação foi parcial.</div>`+
+  const dataF=$("#f-data").value||todayISO(), pts=n=>tipo==="plantio"||!window.ciPartes?[]:window.ciPartes(n,dataF);
+  const ptChips=n=>{const ps=pts(n); if(!ps.length) return ""; const ha=haDe(n), ocup=ps.reduce((a,P)=>a+P.area,0), livre=+(ha-ocup).toFixed(2), cur=partesSel[n];
+    const on=k=>cur==="todo"?k==="todo":Array.isArray(cur)&&cur.includes(k);
+    const b=(k,txt)=>`<button type="button" class="chip" aria-pressed="${on(k)}" data-pk="${esc(k)}">${txt}</button>`;
+    return `<div class="area-partes" data-n="${esc(n)}"><span class="lbl">Em qual lavoura?</span><div class="chips">${ps.map(P=>b(P.key,`🌱 ${esc(window.ciParteNome(P))} <small>${num(P.area)} ha</small>`)).join("")}${livre>0.5?b("livre",`Área livre / a plantar <small>${num(livre)} ha</small>`):""}${b("todo",`Talhão todo <small>${num(ha)} ha</small>`)}</div></div>`};
+  box.innerHTML=`<div class="areas-head">Área trabalhada em cada talhão. Toque na lavoura ou ajuste a área se a operação foi parcial.</div>`+
     sel.map((n,i)=>`<div class="area-row" data-n="${esc(n)}"><span class="nome">${esc(n)}<span class="tag" hidden>parcial</span></span>
       <input id="area-${i}" inputmode="decimal" aria-label="Área trabalhada no ${esc(n)} em hectares" value="${String(areasSel[n]).replace(".",",")}">
-      <span class="de">de ${num(haDe(n))} ha</span></div>`).join("")+
+      <span class="de">de ${num(haDe(n))} ha</span></div>${ptChips(n)}`).join("")+
     `<div class="areas-total"><span>Total</span><span id="areas-sum"></span></div>`;
-  box.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{areasSel[inp.closest(".area-row").dataset.n]=parseNum(inp.value);atualizaAreas()}));
+  box.querySelectorAll(".area-row input").forEach(inp=>inp.addEventListener("input",()=>{const n=inp.closest(".area-row").dataset.n; areasSel[n]=parseNum(inp.value); delete partesSel[n]; inp.closest(".area-row").nextElementSibling?.querySelectorAll?.(".area-partes [data-pk]").forEach(x=>x.setAttribute("aria-pressed","false")); atualizaAreas(); prodTotais()}));
+  box.querySelectorAll(".area-partes [data-pk]").forEach(bt=>bt.onclick=()=>{
+    const n=bt.closest(".area-partes").dataset.n, k=bt.dataset.pk, ps=pts(n), ha=haDe(n);
+    let cur=partesSel[n]; cur=Array.isArray(cur)?[...cur]:[];
+    if(k==="todo") partesSel[n]=partesSel[n]==="todo"?undefined:"todo";
+    else{cur=cur.includes(k)?cur.filter(x=>x!==k):[...cur,k]; partesSel[n]=cur.length?cur:undefined}
+    if(partesSel[n]===undefined) delete partesSel[n];
+    const c=partesSel[n], livre=Math.max(0,ha-ps.reduce((a,P)=>a+P.area,0));
+    if(c==="todo") areasSel[n]=ha; else if(Array.isArray(c)) areasSel[n]=+Math.min(ha,c.reduce((a,x)=>a+(x==="livre"?livre:(ps.find(P=>P.key===x)?.area||0)),0)).toFixed(2);
+    // cultura da lavoura escolhida (se o campo está vazio)
+    const cu=$("#c-cultura"); if(cu&&!cu.value&&Array.isArray(c)){const cs=[...new Set(c.filter(x=>x!=="livre").map(x=>ps.find(P=>P.key===x)?.cultura).filter(Boolean))]; if(cs.length===1){cu.value=cs[0]; cu.dispatchEvent(new Event("change",{bubbles:true}))}}
+    renderAreas();
+  });
   atualizaAreas(); prodTotais();
 }
 function atualizaAreas(){
@@ -2642,6 +2661,7 @@ function atualizaAreas(){
 const areaTotal=r=>(r.talhoes||[]).reduce((s,n)=>s+(Number(r.areas?.[n])||haDe(n)),0);
 function renderCampos(vals){
   $("#talhoes-box").hidden=tipo==="chuva"; $("#f-fim-box").hidden=tipo==="chuva"; fimNota();
+  if(talhoesSel.size&&tipo!=="chuva") renderAreas();
   renderNomeSug();
   $("#sit-box").hidden=tipo==="chuva";
   $("#campos").innerHTML=TIPOS[tipo].campos.map(c=>{
@@ -2669,7 +2689,7 @@ function renderCampos(vals){
 }
 function resetForm(){
   editing=null; custoAnterior={}; $("#form-title").textContent="Novo registro"; $("#cancel-edit").hidden=true; $("#del-edit").hidden=true; delete $("#del-edit").dataset.armed; $("#del-edit").textContent="Excluir este lançamento"; $("#salvar").textContent="Salvar registro";
-  situacao="executada"; $("#f-data").value=todayISO(); $("#f-fim").value=""; $("#f-desc").value=""; $("#f-nome").value=""; talhoesSel=new Set(); areasSel={}; tipo="plantio";
+  situacao="executada"; $("#f-data").value=todayISO(); $("#f-fim").value=""; $("#f-desc").value=""; $("#f-nome").value=""; talhoesSel=new Set(); areasSel={}; partesSel={}; tipo="plantio";
   renderTipos(); renderTalhoes(); renderCampos({}); setSituacao("executada");
   descartarNovas(); fotosForm=[]; renderFotosForm();
 }
@@ -2725,6 +2745,7 @@ $("#lb").onclick=e=>{if(e.target!==$("#lb-img")) fecharFoto()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#lb").hidden) fecharFoto()});
 function flash(msg){$("#toast").textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(()=>$("#toast").textContent="",3500)}
 
+$("#f-data").addEventListener("change",()=>{if(talhoesSel.size&&tipo!=="chuva") renderAreas()});
 $("#view-lancar").addEventListener("submit",async e=>{
   e.preventDefault();
   if(!col){flash("Sem conexão com o banco de dados.");return}
@@ -2754,6 +2775,7 @@ $("#view-lancar").addEventListener("submit",async e=>{
   if(dataFim&&dataFim>data) body.dataFim=dataFim;
   if(enviando){flash("Aguarde as fotos terminarem de enviar.");return}
   if(tipo!=="chuva") body.areas=areas;
+  if(tipo!=="chuva"&&tipo!=="plantio"){const pt={}; for(const n of body.talhoes) if(partesSel[n]) pt[n]=partesSel[n]; if(Object.keys(pt).length) body.partes=pt}
   if(TIPOS[tipo].prods&&campos.produtos?.length){
     const area=Object.values(areas).reduce((a,b)=>a+b,0), c=custosDoRegistro(campos.produtos,area,Number(campos.espacamento)||espDe({campos})||null);
     campos.produtos=c.ps; body.custoHa=c.custoHa; body.custoTotal=c.custoTotal; body.semCusto=c.semCusto; if(c.custoHaLiq!=null){body.custoHaLiq=c.custoHaLiq;body.custoTotalLiq=c.custoTotalLiq}else{delete body.custoHaLiq;delete body.custoTotalLiq}
@@ -2845,6 +2867,8 @@ function editar(id,executarAgora){
   const r=registros.find(x=>x.id===id); if(!r) return;
   if(r.tipo==="chuva") return chEditar(id);
   editing=id; tipo=r.tipo; talhoesSel=new Set(r.talhoes||[]); areasSel={...(r.areas||{})};
+  partesSel={}; if(r.tipo!=="plantio"&&r.tipo!=="chuva") for(const n of r.talhoes||[]){const ex=r.partes?.[n]; if(ex){partesSel[n]=ex==="todo"?"todo":[...ex]; continue}
+    const k=window.ciParteDe?.(r,n); if(Array.isArray(k)&&k.length){const ps=window.ciPartes(n,r.data); const ks=k.map(id=>ps.find(P=>P.key===id||P.ps.some(p=>p.id===id))?.key).filter(Boolean); if(ks.length) partesSel[n]=ks}}
   custoAnterior={}; for(const p of r.campos?.produtos||[]) if(p.custoUnit!=null) custoAnterior[p.produtoId||String(p.nome).toLowerCase()]={custoUnit:p.custoUnit,unidadeEst:p.unidadeEst,custoUnitLiq:p.custoUnitLiq};
   $("#f-data").value=r.data; $("#f-fim").value=r.dataFim||""; $("#f-desc").value=r.descricao||""; $("#f-nome").value=r.nome||"";
   descartarNovas(); fotosForm=(r.fotos||[]).map(id=>({id,src:fotoSrc(id)})); renderFotosForm();

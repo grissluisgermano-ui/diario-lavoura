@@ -39,15 +39,20 @@ linhaCampos=function(r){
       const parte=dn.talhoes.length<r.talhoes.length?` (${dn.talhoes.join(", ")})`:"", d=dias(r.data,dn.p.data);
       out.push({k:"Conta para",v:`${[dn.cultura||"Plantio",dn.cultivar].filter(Boolean).join(" · ")} · safra ${safraLab(dn.safra)}${parte} — ${d?`${d} dia${d===1?"":"s"} antes do plantio`:"no dia do plantio"} (${brDate(dn.p.data)}${ehProg(dn.p)?", programado":""})`});
     }
-    const partes=[], vistos=new Map();
+    const cic=[], vistos=new Map();
     for(const t of r.talhoes){const c=ciclo(t,r.data,r.campos?.cultura); if(!c||c.colheita&&c.colheita.id!==r.id) continue;
       const k=txtCiclo(c); vistos.set(k,[...(vistos.get(k)||[]),t])}
-    if(vistos.size===1&&r.talhoes.length===[...vistos.values()][0].length) partes.push([...vistos.keys()][0]);
-    else for(const [k,ts] of vistos) partes.push(`${ts.join(", ")}: ${k}`);
-    if(partes.length&&!dn) out.push({k:"Ciclo",v:partes.join(" · ")});
+    if(vistos.size===1&&r.talhoes.length===[...vistos.values()][0].length) cic.push([...vistos.keys()][0]);
+    else for(const [k,ts] of vistos) cic.push(`${ts.join(", ")}: ${k}`);
+    if(cic.length&&!dn) out.push({k:"Ciclo",v:cic.join(" · ")});
     if(r.tipo==="aplicacao"){
       const ants=r.talhoes.map(t=>{const c=ciclo(t,r.data,r.campos?.cultura); return registros.filter(x=>x.id!==r.id&&x.tipo==="aplicacao"&&exec(x)&&tem(x,t)&&x.data<=r.data&&(!c||x.data>=c.p.data)).sort((a,b)=>b.data.localeCompare(a.data))[0]}).filter(Boolean);
       if(ants.length){const d=Math.min(...ants.map(a=>dias(a.data,r.data))); out.push({k:"Desde a aplicação anterior",v:`${d} dia${d===1?"":"s"}`})}
+    }
+    { // em qual lavoura do talhão (quando o talhão tem mais de uma, ou o lançamento é de outra parte dele)
+      const lv=[]; for(const t of r.talhoes){const ps=partes(t,r.tipo==="colheita"?soma(r.data,-1):r.data); if(!ps.length) continue;
+        const x=parteTxt(r,t,ps); if(x&&x!=="talhão todo") lv.push((r.talhoes.length>1?t+": ":"")+x)}
+      if(lv.length) out.push({k:"Lavoura",v:lv.join(" · ")});
     }
     if(r.tipo==="aplicacao"&&Number(r.campos?.carencia)>0) out.push({k:"Fim da carência",v:brDate(soma(r.data,Number(r.campos.carencia)))});
   }catch(e){console.error(e)}
@@ -105,25 +110,62 @@ function lavouras(t,data){
   return [...gs.values()].map(G=>{const vars=[...G.vars.values()].map(V=>({k:V.k,cultivar:V.cultivar,...info(V.ps)}));
     return {k:G.k,cultura:G.cultura,vars,...info(vars.flatMap(v=>v.ps).sort((a,b)=>a.data.localeCompare(b.data)))}});
 }
-// escolha por talhão: "" = tudo · "c:<cultura>" · "v:<cultura>|<variedade>" (guardada neste aparelho)
+/* ---------- Partes do talhão: cada lavoura (cultura + variedade) é uma parte, com a sua área ----------
+   O talhão é só referência de lugar. Cada lançamento pertence a uma (ou mais) lavouras do talhão:
+   - escolhido no Lançar (r.partes = {talhão: [ids dos plantios] | "todo" | ["livre"]}); ou
+   - descoberto pela área + cultura + data: área igual à de uma lavoura → dela; área do talhão inteiro → de todas;
+     manejo antes do plantio (com "Início da cultura" já começado, ou com a mesma cultura/área) → da lavoura que vem;
+     área que não bate com nenhuma → "outra área" (não entra no relatório de uma lavoura). */
+const lavCache={regs:null,m:new Map()};
+function lavC(t,d){if(lavCache.regs!==registros){lavCache.regs=registros; lavCache.m=new Map()} const k=t+"|"+d; if(!lavCache.m.has(k)) lavCache.m.set(k,lavouras(t,d)); return lavCache.m.get(k)}
+function partes(t,data){return lavC(t,data).flatMap(g=>g.vars.map(v=>({key:v.p.id,cultura:g.cultura,cultivar:v.cultivar,k:g.k,kv:v.k,area:v.area,p:v.p,ps:v.ps,dap:v.dap,dae:v.dae,emergencia:v.emergencia})))}
+const parteNome=P=>[P.cultura,P.cultivar].filter(Boolean).join(" · ")||"Lavoura";
+const pdCache={regs:null,m:new Map()};
+function parteDe(r,t){ // null = talhão todo · [] = outra área · [ids] = lavouras
+  if(pdCache.regs!==registros){pdCache.regs=registros; pdCache.m=new Map()}
+  const ck=(r.id||r.data+JSON.stringify(r.areas||{}))+"|"+t; if(pdCache.m.has(ck)) return pdCache.m.get(ck);
+  const res=parteCalc(r,t); pdCache.m.set(ck,res); return res;
+}
+function parteCalc(r,t){
+  const ha=haDe(t), d=r.data;
+  if(r.tipo==="plantio"){const P=partes(t,d).find(x=>x.ps.includes(r)); return [P?P.key:r.id]}
+  const ex=r.partes?.[t];
+  if(ex==="todo") return null;
+  const soLivre=Array.isArray(ex)&&ex.includes("livre");
+  if(Array.isArray(ex)&&ex.filter(x=>x!=="livre").length) return ex.filter(x=>x!=="livre");
+  const a=Number(r.areas?.[t])||ha, temArea=r.areas?.[t]!=null, cult=nk(r.campos?.cultura);
+  const perto=x=>Math.abs(x-a)<=Math.max(0.5,a*0.03), okC=x=>!cult||!x.k||x.k===cult;
+  const act=soLivre?[]:partes(t,r.tipo==="colheita"?soma(d,-1):d);
+  if(!soLivre&&a>=ha-0.5&&act.length) return null;
+  // lavouras que vêm depois (manejo antes do plantio)
+  const fut=registros.filter(p=>p.tipo==="plantio"&&p.id!==r.id&&tem(p,t)&&p.data>d&&dias(d,p.data)<=200).sort((x,y)=>x.data.localeCompare(y.data))
+    .map(p=>{const P=exec(p)?partes(t,p.data).find(x=>x.ps.includes(p)):null; return {key:P?P.key:p.id,k:nk(p.campos?.cultura),area:Number(p.areas?.[t])||ha,ini:p.campos?.inicio||null}});
+  let m=fut.filter(x=>x.ini&&x.ini<=d&&okC(x)&&perto(x.area)); if(m.length) return [m[0].key];
+  m=act.filter(x=>okC(x)&&perto(x.area)); if(m.length) return m.map(x=>x.key);
+  if(r.tipo==="colheita") for(let i=2;i<=90;i++){ // colheita em vários dias: a lavoura já terminou na 1ª colheita
+    const q=partes(t,soma(d,-i)).filter(x=>okC(x)&&perto(x.area)); if(q.length) return q.map(x=>x.key)}
+  const ac=act.filter(okC); if(ac.length>1&&perto(ac.reduce((s,x)=>s+x.area,0))) return ac.map(x=>x.key);
+  m=fut.filter(x=>okC(x)&&perto(x.area)&&(cult||soLivre||!act.length)); if(m.length) return [m[0].key];
+  if(!temArea&&!soLivre) return act.length?(cult?ac:act).map(x=>x.key):null;
+  return [];
+}
+const naParte=(r,t,P)=>{if(!P) return true; const k=parteDe(r,t); return k===null||k.some(id=>id===P.key||P.ps.some(p=>p.id===id))};
+window.ciPartes=partes; window.ciParteDe=parteDe; window.ciParteNome=parteNome;
+// escolha por talhão: "" = tudo · "p:<id do plantio>" (guardada neste aparelho; "c:"/"v:" = formato antigo)
 let escolha={}; try{escolha=JSON.parse(localStorage.getItem("ci-escolha")||"{}")}catch{}
 const guarda=()=>{try{localStorage.setItem("ci-escolha",JSON.stringify(escolha))}catch{}};
-function selDe(t,ls){
-  let s=escolha[t]||""; const [tp,v]=[s.slice(0,1),s.slice(2)], [kc,kv]=v.split("|");
-  const G=ls.find(g=>g.k===kc);
-  if(!s||!G) return ls.length===1?{G:ls[0],V:ls[0].vars.length===1?ls[0].vars[0]:null,s:""}:{G:null,V:null,s:""};
-  const V=tp==="v"?G.vars.find(x=>x.k===kv)||null:(G.vars.length===1?G.vars[0]:null);
-  return {G,V,s};
+function selDe(t,ps){
+  if(ps.length===1) return {P:ps[0]};
+  const s=escolha[t]||"", tp=s.slice(0,1), v=s.slice(2);
+  if(tp==="p") return {P:ps.find(x=>x.key===v||x.ps.some(p=>p.id===v))||null};
+  if(tp==="v"){const [kc,kv]=v.split("|"); return {P:ps.find(x=>x.k===kc&&x.kv===kv)||null}}
+  if(tp==="c"){const m=ps.filter(x=>x.k===v); return {P:m.length===1?m[0]:null}}
+  return {P:null};
 }
-// lançamento vale para a escolha? (sem cultura/variedade informada = vale para todas)
-const casa=(r,G,V)=>{if(!G) return true; const rc=nk(r.campos?.cultura); if(rc&&rc!==G.k) return false;
-  if(V&&V.k){const rv=nk(r.campos?.cultivar); if(rv&&rv!==V.k) return false} return true};
-function chips(t,ls,sel){
-  if(ls.length<2&&!(ls[0]?.vars.length>1)) return "";
+function chips(t,ps,sel){
+  if(ps.length<2) return "";
   const c=(v,txt,on)=>`<button type="button" class="chip ci-chip" aria-pressed="${on}" data-cisel="${esc(t)}|${esc(v)}">${txt}</button>`;
-  let h=`<div class="chips ci-chips">${ls.length>1?c("","Tudo",!sel.G):""}${ls.map(g=>c("c:"+g.k,`${esc(g.cultura)} <small>${num(g.area)} ha</small>`,sel.G===g&&(!sel.V||g.vars.length===1))).join("")}</div>`;
-  if(sel.G&&sel.G.vars.length>1) h+=`<div class="chips ci-chips ci-vars">${c("c:"+sel.G.k,"Todas as variedades",!sel.V)}${sel.G.vars.map(v=>c("v:"+sel.G.k+"|"+v.k,`${esc(v.cultivar||"Sem variedade")} <small>${num(v.area)} ha</small>`,sel.V===v)).join("")}</div>`;
-  return h;
+  return `<div class="chips ci-chips">${c("","Tudo",!sel.P)}${ps.map(P=>c("p:"+P.key,`${esc(parteNome(P))} <small>${num(P.area)} ha</small>`,sel.P===P)).join("")}</div>`;
 }
 function ligaChips(root,depois){
   root.querySelectorAll("[data-cisel]").forEach(b=>b.onclick=e=>{e.stopPropagation(); const i=b.dataset.cisel.indexOf("|"), t=b.dataset.cisel.slice(0,i), v=b.dataset.cisel.slice(i+1);
@@ -155,7 +197,7 @@ const btFim=(t,L)=>{const ids=(L.ps||[]).map(p=>p.id).join(",");
 function render(){
   const box=$("#ci-box"); if(!box) return;
   const hoje=todayISO(), ts=TALHOES.map(t=>t.n);
-  const linhas=ts.map(t=>({t,c:ciclo(t,hoje),ls:lavouras(t,hoje)}));
+  const linhas=ts.map(t=>({t,c:ciclo(t,hoje),ls:partes(t,hoje)}));
   if(!linhas.some(x=>x.c)){box.hidden=true;return}
   box.hidden=false;
   const numsDe=(t,L,filtro)=>{const a=ultimaAplic(t,hoje,L.p.data,filtro);
@@ -165,13 +207,13 @@ function render(){
       const id=(typeof propCfg!=="undefined"?propCfg.talhoes.find(x=>x.n===t)?.id:null), mini=id&&window.mpMini?window.mpMini(id,40):"";
       if(!c) return `<div class="ci-t vazio" data-ct="${esc(t)}" role="button" tabindex="0" aria-label="Ver tudo do talhão ${esc(t)}">${mini?`<span class="ci-mini">${mini}</span>`:""}<div class="ci-c"><b>${esc(t)}</b><small>Sem plantio registrado</small>${window.rotLinha?.(t)||""}<span class="ci-ver">Ver atividades da safra ›</span></div></div>`;
       if(!ls.length) return `<div class="ci-t vazio" data-ct="${esc(t)}" role="button" tabindex="0" aria-label="Ver tudo do talhão ${esc(t)}">${mini?`<span class="ci-mini">${mini}</span>`:""}<div class="ci-c"><b>${esc(t)}</b><small>${c.colheita?`${esc(c.cultura||"Cultura")} colhida em ${brDate(c.colheita.data)} (${dias(c.colheita.data,hoje)} dias)`:`${esc(c.cultura||"Cultura")} encerrada${c.p.campos?.encerrada?` em ${brDate(c.p.campos.encerrada)}`:""} · plantio em ${brDate(c.p.data)}`}</small>${!c.colheita&&c.p.campos?.encerrada?`<button type="button" class="link ci-bt ci-desf" data-cidesf="${esc(t)}|${esc(c.p.campos.encerrada)}">Desfazer o encerramento</button>`:""}${window.rotLinha?.(t)||""}<span class="ci-ver">Ver o que foi feito ›</span></div></div>`;
-      const sel=selDe(t,ls), L=sel.V||sel.G;
+      const sel=selDe(t,ls), L=sel.P;
       let corpo;
-      if(!L){ // Tudo: uma linha por cultura
-        corpo=ls.map(g=>{const n=numsDe(t,g,r=>casa(r,g,null)); return `<div class="ci-lav"><div class="ci-l1"><b>${esc(g.cultura)}</b><span>${num(g.area)} ha${g.vars.length>1?` · ${g.vars.length} variedades`:g.vars[0]?.cultivar?" · "+esc(g.vars[0].cultivar):""}</span></div><div class="ci-nums">${n.html}</div></div>`}).join("");
+      if(!L){ // Tudo: uma linha por lavoura
+        corpo=ls.map(P=>{const n=numsDe(t,P,r=>naParte(r,t,P)); return `<div class="ci-lav"><div class="ci-l1"><b>${esc(P.cultura)}</b><span>${P.cultivar?esc(P.cultivar)+" · ":""}${num(P.area)} ha</span></div><div class="ci-nums">${n.html}</div></div>`}).join("");
       }else{
-        const filtro=r=>casa(r,sel.G,sel.V), n=numsDe(t,L,filtro), a=n.a, car=a&&Number(a.campos?.carencia)>0?soma(a.data,Number(a.campos.carencia)):null;
-        const nome=[sel.G.cultura,sel.V?sel.V.cultivar:(sel.G.vars.length>1?`${sel.G.vars.length} variedades`:"")].filter(Boolean).join(" · ");
+        const filtro=r=>naParte(r,t,L), n=numsDe(t,L,filtro), a=n.a, car=a&&Number(a.campos?.carencia)>0?soma(a.data,Number(a.campos.carencia)):null;
+        const nome=parteNome(L);
         const ab=abrirEm===L.p.id+"|"+t;
         corpo=`<div class="ci-l1"><span>${esc(nome)} · ${num(L.area)} ha</span></div>
           <div class="ci-nums">${n.html}</div>
@@ -181,7 +223,7 @@ function render(){
             :`<button type="button" class="link ci-bt" data-ciem="${L.p.id}|${esc(t)}">Informar emergência</button>`}`;
       }
       return `<div class="ci-t" data-ct="${esc(t)}" role="button" tabindex="0" aria-label="Ver tudo do talhão ${esc(t)}">${mini?`<span class="ci-mini">${mini}</span>`:""}<div class="ci-c">
-          <div class="ci-l1"><b>${esc(t)}</b>${ls.length===1&&ls[0].vars.length===1?`<span>${esc([ls[0].cultura,ls[0].vars[0].cultivar].filter(Boolean).join(" · "))}</span>`:""}</div>
+          <div class="ci-l1"><b>${esc(t)}</b>${ls.length>1?`<span>${ls.length} lavouras</span>`:""}</div>
           ${chips(t,ls,sel)}
           ${corpo}
           ${window.rotLinha?.(t)||""}
@@ -205,16 +247,24 @@ function render(){
 }
 /* ---------- Tela do talhão: tudo o que foi feito no ciclo atual ---------- */
 let aberto=null;
-function periodo(t){
-  const hoje=todayISO(), ls=lavouras(t,hoje), sel=selDe(t,ls), L=sel.V||sel.G;
-  if(ls.length){ // lavouras ativas: começa depois da colheita anterior ao primeiro plantio ativo
-    const p0=ls.flatMap(g=>g.vars.flatMap(v=>v.ps)).sort((a,b)=>a.data.localeCompare(b.data))[0];
-    const ant=registros.filter(r=>r.tipo==="colheita"&&exec(r)&&tem(r,t)&&r.data<p0.data).sort((a,b)=>b.data.localeCompare(a.data))[0];
-    let ini=ant?soma(ant.data,1):safraDe(p0.data)+"-07-01";
-    for(const p of ls.flatMap(g=>g.vars.flatMap(v=>v.ps))) if(p.campos?.inicio&&p.campos.inicio<ini) ini=p.campos.inicio; // início da cultura (manejo antes do plantio)
-    const c=L?{p:L.p,dap:L.dap,dae:L.dae,colheita:null,cultura:sel.G.cultura,cultivar:sel.V?.cultivar||""}:null;
-    const tit=L?`${sel.G.cultura}${sel.V?.cultivar?" · "+sel.V.cultivar:""} · ${num(L.area)} ha`:ls.map(g=>`${g.cultura} ${num(g.area)} ha`).join(" + ");
-    return {c,ini,fim:null,tit:tit+` · safra ${safraLab(safraDe(p0.data))}`,ls,sel,filtro:r=>casa(r,sel.G,sel.V)};
+function periodo(t,forca){ // forca: undefined = a escolha da tela · null = tudo · P = essa lavoura
+  const hoje=todayISO(), ls=partes(t,hoje), sel=forca===undefined?selDe(t,ls):{P:forca}, L=sel.P;
+  if(ls.length){
+    const base=p=>{const ant=registros.filter(r=>r.tipo==="colheita"&&exec(r)&&tem(r,t)&&r.data<p.data).sort((a,b)=>b.data.localeCompare(a.data))[0];
+      return ant?soma(ant.data,1):safraDe(p.data)+"-07-01"};
+    let ini;
+    if(L){ // só esta lavoura: desde o início da cultura (ou depois da colheita anterior), e o que é dela antes disso
+      ini=L.ps.map(p=>p.campos?.inicio).filter(Boolean).sort()[0]||base(L.p);
+      const lim=soma(L.p.data,-200);
+      for(const r of registros) if(r.tipo!=="chuva"&&tem(r,t)&&r.data>=lim&&r.data<ini){const k=parteDe(r,t); if(k&&k.some(id=>id===L.key||L.ps.some(p=>p.id===id))) ini=r.data}
+    }else{
+      const p0=ls.flatMap(P=>P.ps).sort((a,b)=>a.data.localeCompare(b.data))[0];
+      ini=base(p0);
+      for(const p of ls.flatMap(P=>P.ps)) if(p.campos?.inicio&&p.campos.inicio<ini) ini=p.campos.inicio;
+    }
+    const c=L?{p:L.p,dap:L.dap,dae:L.dae,colheita:null,cultura:L.cultura,cultivar:L.cultivar}:null;
+    const tit=L?`${parteNome(L)} · ${num(L.area)} ha`:ls.map(P=>`${parteNome(P)} ${num(P.area)} ha`).join(" + ");
+    return {c,ini,fim:null,tit:tit+` · safra ${safraLab(safraDe((L||ls[0]).p.data))}`,ls,sel,L,filtro:L?r=>naParte(r,t,L):null};
   }
   const c=ciclo(t,hoje);
   if(!c){const y=safraDe(hoje); return {c:null,ini:y+"-07-01",fim:null,tit:`Safra ${safraLab(y)}`}}
@@ -224,9 +274,15 @@ function periodo(t){
   if(c.p.campos?.inicio&&c.p.campos.inicio<ini) ini=c.p.campos.inicio;
   return {c,ini,fim:c.colheita?c.colheita.data:null,tit:`${c.cultura||"Cultura"}${c.cultivar?" · "+c.cultivar:""} · safra ${safraLab(safraDe(c.p.data))}`};
 }
+// em qual lavoura está o lançamento (para o "Tudo" com mais de uma lavoura)
+function parteTxt(r,t,ls){const k=parteDe(r,t); if(k===null) return ls.length>1?"talhão todo":"";
+  const ns=ls.filter(P=>k.some(id=>id===P.key||P.ps.some(p=>p.id===id))).map(parteNome);
+  if(ns.length) return ns.length===ls.length?"":ns.join(" + ");
+  const fut=k.map(id=>registros.find(x=>x.id===id)).filter(Boolean); if(fut.length) return fut.map(p=>parteNome({cultura:p.campos?.cultura,cultivar:p.campos?.cultivar})+" (a plantar)").join(" + ");
+  return "outra área";}
 function telaTalhao(){
   const el=$("#ct-tela"); if(!el||!aberto) return;
-  const t=aberto, hoje=todayISO(), {c,ini,fim,tit,ls,sel,filtro}=periodo(t);
+  const t=aberto, hoje=todayISO(), {c,ini,fim,tit,ls,sel,L,filtro}=periodo(t);
   const rs=registros.filter(r=>r.tipo!=="chuva"&&tem(r,t)&&r.data>=ini&&(!fim||r.data<=fim)&&(!filtro||filtro(r)))
     .sort((a,b)=>a.data.localeCompare(b.data)||String(a.criadoEm).localeCompare(String(b.criadoEm)));
   const ex=rs.filter(exec), pr=rs.filter(r=>!exec(r));
@@ -242,7 +298,7 @@ function telaTalhao(){
   let lista="",dia=null;
   for(const r of rs){
     if(r.data!==dia){if(dia) lista+="</div>"; dia=r.data; lista+=`<div class="day"><h3>${brDate(r.data)}${rot(r.data)?` <small class="ct-dap">${rot(r.data)}</small>`:""}${r.data>hoje?` <small class="ct-fut">daqui a ${dias(hoje,r.data)} dias</small>`:""}</h3>`}
-    lista+=recCard(r);
+    const pt=ls&&ls.length>1&&!L?parteTxt(r,t,ls):""; lista+=pt?`<div class="ct-parte">🌱 ${esc(pt)}</div>`+recCard(r):recCard(r);
   }
   if(dia) lista+="</div>";
   el.innerHTML=`<div class="ct-bar"><button type="button" class="btn ghost" id="ct-volta">‹ Voltar</button><span class="ct-bar-t">${esc(t)}</span><button type="button" class="btn ct-env" id="ct-env">📤 Enviar</button></div>
@@ -254,13 +310,13 @@ function telaTalhao(){
         <div><b>${ex.length}</b><small>atividade${ex.length===1?"":"s"} feita${ex.length===1?"":"s"}</small></div>
         <div><b>${pr.length}</b><small>programada${pr.length===1?"":"s"}</small></div>
         <div><b>${num(mm)} mm</b><small>chuva ${c?"desde o plantio":"na safra"}</small></div>
-        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} no talhão${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}</small></div>
+        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} ${L?"nesta lavoura":"no talhão"}${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}</small></div>
       </div>
       ${Object.keys(porTipo).length?`<p class="note ct-tipos">${Object.entries(porTipo).map(([k,n])=>`${esc(TIPOS[k]?.label||k)}: <b>${n}</b>`).join(" · ")}</p>`:""}
       ${window.rotBloco?.(t)||""}
-      ${window.docBloco?.(t,ls&&ls.length?ls.map(g=>({cultura:g.cultura,safra:safraDe(g.vars[0].ps[0].data)})):(c?[{cultura:c.cultura,safra:safraDe(c.p.data)}]:[]))||""}
+      ${window.docBloco?.(t,ls&&ls.length?(L?[L]:ls).map(P=>({cultura:P.cultura,safra:safraDe(P.p.data)})):(c?[{cultura:c.cultura,safra:safraDe(c.p.data)}]:[]))||""}
       <p class="note">Desde ${brDate(ini)}${fim?` até a colheita`:" até hoje (e o que está programado)"}. A chuva é a lançada na propriedade.</p>
-      ${ls&&ls.length?`<details class="ct-fim"><summary>Encerrar lavoura sem colheita</summary><p class="note">Use só quando a lavoura acabou sem colheita (cobertura dessecada, área perdida, replantio de outra cultura) e o app não percebeu sozinho. Dá para desfazer depois.</p>${ls.map(g=>btFim(t,g)).join("")}</details>`:""}
+      ${ls&&ls.length?`<details class="ct-fim"><summary>Encerrar lavoura sem colheita</summary><p class="note">Use só quando a lavoura acabou sem colheita (cobertura dessecada, área perdida, replantio de outra cultura) e o app não percebeu sozinho. Dá para desfazer depois.</p>${(L?[L]:ls).map(P=>btFim(t,{...P,cultura:parteNome(P)})).join("")}</details>`:""}
       ${(()=>{const enc=[...new Set(registros.filter(x=>x.tipo==="plantio"&&(x.talhoes||[]).includes(t)&&x.campos?.encerrada&&x.campos.encerrada>=ini).map(x=>x.campos.cultura+"|"+x.campos.encerrada))]; return enc.map(k=>{const [cu,d]=k.split("|"); return `<p class="note">${esc(cu)} encerrada à mão em ${brDate(d)} <button type="button" class="link ci-desf" data-cidesf="${esc(t)}|${esc(d)}">Desfazer o encerramento</button></p>`}).join("")})()}
       <div class="ct-lista">${rs.length?lista:`<div class="empty">Nenhuma atividade lançada neste talhão ${c?"neste ciclo":"nesta safra"}.</div>`}</div>
     </div>`;
@@ -274,7 +330,13 @@ function telaTalhao(){
 /* ---------- Resumo do manejo para mandar ao agrônomo (WhatsApp etc.) ----------
    Usa o mesmo período e a mesma cultura/variedade escolhida na tela do talhão. Sem preços. */
 function textoTalhao(t,o={}){
-  const hoje=todayISO(), {c,ini,fim,tit,filtro}=periodo(t), ha=haDe(t);
+  const hoje=todayISO(), lsT=partes(t,hoje);
+  let esc1;
+  if(lsT.length>1&&Object.keys(o).some(k=>k.startsWith("pt_"))){const ch=lsT.filter(P=>o["pt_"+P.key]); esc1=ch.length===1?ch[0]:{varias:ch.length?ch:lsT}}
+  const multi=esc1&&esc1.varias, {c,ini,fim,tit:tit0,filtro:f0}=periodo(t,esc1===undefined?undefined:multi?null:esc1), ha=haDe(t);
+  const filtro=multi&&multi.length<lsT.length?r=>multi.some(P=>naParte(r,t,P)):f0;
+  const tit=multi?multi.map(P=>`${parteNome(P)} ${num(P.area)} ha`).join(" + "):tit0;
+  const marca=multi?r=>{const x=parteTxt(r,t,multi); return x?` [${x}]`:""}:()=>"";
   const dt=d=>{const b=brDate(d); return b.slice(0,6)+b.slice(8)}; // dd/mm/aa
   const rs=registros.filter(r=>r.tipo!=="chuva"&&tem(r,t)&&r.data>=ini&&(!fim||r.data<=fim)&&(!filtro||filtro(r)))
     .sort((a,b)=>a.data.localeCompare(b.data)||String(a.criadoEm).localeCompare(String(b.criadoEm)));
@@ -285,7 +347,7 @@ function textoTalhao(t,o={}){
     const ext=[r.tipo==="plantio"&&k.cultivar?k.cultivar:"",k.alvo?"alvo: "+k.alvo:"",r.tipo==="mecanizacao"&&k.implemento?k.implemento:"",r.tipo==="ocorrencia"&&k.categoria?k.categoria:"",
       Number(k.carencia)>0?`carência ${k.carencia} dias, até ${dt(soma(r.data,Number(k.carencia)))}`:"",a<ha-0.05?`${num(a)} ha`:""].filter(Boolean);
     const rt=rot(r.data);
-    let x=`• *${dt(r.data)}*${r.dataFim?" a "+dt(r.dataFim):""}${rt?` (${rt})`:""} — ${TIPOS[r.tipo]?.label||r.tipo}${r.nome?": "+r.nome:""}${ext.length?` (${ext.join("; ")})`:""}`;
+    let x=`• *${dt(r.data)}*${r.dataFim?" a "+dt(r.dataFim):""}${rt?` (${rt})`:""}${marca(r)} — ${TIPOS[r.tipo]?.label||r.tipo}${r.nome?": "+r.nome:""}${ext.length?` (${ext.join("; ")})`:""}`;
     const ps=(k.produtos||[]).map(prodTxt).filter(Boolean); if(ps.length) x+="\n   "+ps.join(" + ");
     if(o.obs&&r.descricao) x+="\n   Obs.: "+r.descricao.replace(/\s+/g," ").slice(0,220);
     return x;
@@ -293,7 +355,10 @@ function textoTalhao(t,o={}){
   const L=[];
   L.push(`🌱 *${t}* — ${tit}`);
   if(typeof propCfg!=="undefined"&&propCfg.nome) L.push(propCfg.nome);
-  if(c){
+  if(multi){
+    for(const P of multi){const a=ultimaAplic(t,hoje,P.p.data,r=>naParte(r,t,P));
+      L.push(`• ${parteNome(P)} (${num(P.area)} ha): plantio em ${brDate(P.p.data)} · *${P.dap} DAP*${P.dae!=null?` · ${P.dae} DAE`:""}${a?` · última aplicação há ${dias(a.data,hoje)} dias`:""}`)}
+  }else if(c){
     L.push(`Plantio em ${brDate(c.p.data)}${c.p.campos?.emergencia?` · emergência em ${brDate(c.p.campos.emergencia)}`:""}${c.colheita?` · colhido em ${brDate(c.colheita.data)}`:""}`);
     if(!c.colheita){const a=ultimaAplic(t,hoje,c.p.data,filtro);
       L.push(`Hoje (${brDate(hoje)}): *${c.dap} DAP*${c.dae!=null?` · ${c.dae} DAE`:""}${a?` · última aplicação há ${dias(a.data,hoje)} dias`:""}`)}
@@ -303,7 +368,7 @@ function textoTalhao(t,o={}){
   L.push(ex.length?ex.map(linha).join("\n"):"Nada lançado ainda.");
   if(pr.length){L.push(""); L.push(`📅 *Programado* (${pr.length})`); L.push(pr.map(linha).join("\n"))}
   if(o.chuva!==false){
-    const chIni=c?c.p.data:ini, chFim=fim||hoje;
+    const chIni=multi?multi.map(P=>P.p.data).sort()[0]:c?c.p.data:ini, chFim=fim||hoje;
     const ch=registros.filter(r=>r.tipo==="chuva"&&r.data>=chIni&&r.data<=chFim&&(!(r.talhoes||[]).length||tem(r,t))).sort((a,b)=>a.data.localeCompare(b.data));
     const mm=r=>Number(r.campos?.mm)||0, tot=ch.reduce((a,r)=>a+mm(r),0), d15=soma(chFim,-15), u15=ch.filter(r=>r.data>d15).reduce((a,r)=>a+mm(r),0), ult=ch[ch.length-1];
     L.push(""); L.push(`🌧️ *Chuva ${c?"desde o plantio":"desde "+brDate(chIni)}:* ${num(tot)} mm em ${ch.length} dia${ch.length===1?"":"s"}`);
@@ -319,8 +384,9 @@ function textoTalhao(t,o={}){
 function enviar(t){
   if(!window.compartilhar) return;
   const temLocal=!!(window.mpLocal&&window.mpLocal(t)), temPts=!!(window.mpPontosDo&&window.mpPontosDo(t).length);
+  const ls=partes(t,todayISO()), sel=selDe(t,ls);
   compartilhar({titulo:`Enviar ${t} ao agrônomo`,
-    opcoes:[{k:"chuva",l:"Chuva (total e últimos 15 dias)",on:true},{k:"chuvaDia",l:"Chuva dia a dia",on:false},{k:"obs",l:"Observações dos lançamentos",on:true},
+    opcoes:[...(ls.length>1?ls.map(P=>({k:"pt_"+P.key,l:`🌱 ${parteNome(P)} (${num(P.area)} ha)`,on:!sel.P||sel.P===P})):[]),{k:"chuva",l:"Chuva (total e últimos 15 dias)",on:true},{k:"chuvaDia",l:"Chuva dia a dia",on:false},{k:"obs",l:"Observações dos lançamentos",on:true},
       ...(temLocal?[{k:"local",l:"Localização do talhão (Google Maps)",on:true}]:[]),...(temPts?[{k:"pontos",l:"Pontos marcados no talhão",on:false}]:[]),...(window.mpSede&&window.mpSede()?[{k:"sede",l:"Localização da sede",on:false}]:[])],
     gerar:o=>textoTalhao(t,o),
     desenho:window.mpDesenhoTalhao?window.mpDesenhoTalhao(t):null,
