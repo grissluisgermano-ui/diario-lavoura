@@ -466,7 +466,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .areas{display:flex;flex-direction:column;gap:6px;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .areas-head{font-size:.78rem;color:var(--muted)}
 .area-row{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;align-items:center}
-.areas-div{background:#fff7e0;border:1px solid #ecd9a0;border-radius:8px;padding:8px 10px;margin:6px 0}.area-partes{margin:-2px 0 6px}.area-partes .lbl{display:block;font-size:.78rem;color:var(--muted,#666);margin:2px 0 4px}.area-partes .chips{gap:6px}.area-partes .chip small{opacity:.75;margin-left:3px}
+.lav-sel{margin:0 0 10px}.lav-sel .chip small{opacity:.7;margin-left:3px}.areas-div{background:#fff7e0;border:1px solid #ecd9a0;border-radius:8px;padding:8px 10px;margin:6px 0}.area-partes{margin:-2px 0 6px}.area-partes .lbl{display:block;font-size:.78rem;color:var(--muted,#666);margin:2px 0 4px}.area-partes .chips{gap:6px}.area-partes .chip small{opacity:.75;margin-left:3px}
 .area-row .nome{font-weight:500;display:flex;gap:8px;align-items:center;min-width:0}
 .area-row input{padding:7px 10px;text-align:right;font-family:var(--f-mono);background:var(--surface)}
 .area-row .de{color:var(--muted);font-size:.82rem;font-family:var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -762,7 +762,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     </div>
     <p class="note" id="f-fim-n" hidden></p>
     <div class="field" id="talhoes-box">
-      <span class="lbl">Talhões</span>
+      <div id="lav-sel" class="lav-sel" hidden></div>
+      <span class="lbl" id="talhoes-lbl">Talhões</span>
       <div class="chips" id="talhoes"></div>
       <div class="areas" id="areas" hidden></div>
     </div>
@@ -2605,7 +2606,29 @@ function estoqueTexto(){
     "\nCompras (produto | data | quantidade | valor | origem):\n"+estoque.flatMap(e=>(e.entradas||[]).map(x=>`${e.comercial} | ${x.data?brDate(x.data):"-"} | ${num(x.quantidade)} ${e.unidade} | ${Number(x.valorTotal)>0?brl(x.valorTotal):"-"} | ${x.origem||"-"}${x.nf?" | NF "+x.nf:""}`)).join("\n")+
     "\nReservado = soma do que as atividades PROGRAMADAS vão usar (ainda não descontado do saldo).\nPara custo de um produto num registro: dose × área trabalhada × custo médio (converta mL→L e g→kg).";
 }
+/* v126: "Lavouras no campo" — escolher a lavoura (cultura + variedade + área); o talhão é só onde ela está */
+function renderLavSel(){
+  const box=$("#lav-sel"); if(!box) return;
+  const data=$("#f-data").value||todayISO();
+  const ls=tipo==="plantio"||tipo==="chuva"||!window.ciPartes?[]:TALHOES.flatMap(t=>window.ciPartes(t.n,data).map(P=>({t:t.n,P})));
+  box.hidden=!ls.length; $("#talhoes-lbl").textContent=ls.length?"Ou escolha o talhão (área livre, talhão todo, sem lavoura)":"Talhões";
+  if(!ls.length){box.innerHTML="";return}
+  const on=(t,k)=>talhoesSel.has(t)&&Array.isArray(partesSel[t])&&partesSel[t].includes(k);
+  box.innerHTML=`<span class="lbl">Lavouras no campo</span><div class="chips">${ls.map(({t,P})=>`<button type="button" class="chip lav-chip" aria-pressed="${on(t,P.key)}" data-lav="${esc(t)}|${esc(P.key)}">🌱 ${esc(window.ciParteNome(P))} · ${num(P.area)} ha <small>do ${esc(t)}</small></button>`).join("")}</div>`;
+  box.querySelectorAll("[data-lav]").forEach(b=>b.onclick=()=>{
+    const i=b.dataset.lav.lastIndexOf("|"), t=b.dataset.lav.slice(0,i), k=b.dataset.lav.slice(i+1), ps=window.ciPartes(t,data), ha=haDe(t);
+    let cur=talhoesSel.has(t)&&Array.isArray(partesSel[t])?[...partesSel[t]]:[];
+    cur=cur.includes(k)?cur.filter(x=>x!==k):[...cur,k];
+    if(cur.length){talhoesSel.add(t); partesSel[t]=cur; const livre=Math.max(0,ha-ps.reduce((a,P)=>a+P.area,0));
+      areasSel[t]=+Math.min(ha,cur.reduce((a,x)=>a+(x==="livre"?livre:(ps.find(P=>P.key===x)?.area||0)),0)).toFixed(2)}
+    else{talhoesSel.delete(t); delete partesSel[t]; delete areasSel[t]}
+    const cu=$("#c-cultura"); if(cu&&(!cu.value||cu.dataset.auto===cu.value)){const cs=[...new Set(Object.entries(partesSel).flatMap(([n,ks])=>Array.isArray(ks)?ks.map(x=>window.ciPartes(n,data).find(P=>P.key===x)?.cultura):[]).filter(Boolean))];
+      const v=cs.length===1?cs[0]:""; if(cu.value!==v){cu.value=v; cu.dataset.auto=v; cu.dispatchEvent(new Event("change",{bubbles:true}))}} // várias culturas: cada lançamento dividido fica com a da sua lavoura
+    renderTalhoes();
+  });
+}
 function renderTalhoes(){
+  try{renderLavSel()}catch(e){console.error(e)}
   const all=talhoesSel.size===TALHOES.length;
   $("#talhoes").innerHTML=`<button type="button" class="chip" aria-pressed="${all}" data-all="1">Toda a propriedade</button>`+
     TALHOES.map(t=>`<button type="button" class="chip" aria-pressed="${talhoesSel.has(t.n)}" data-n="${esc(t.n)}">${esc(t.n)} <small>${num(t.ha)} ha</small></button>`).join("");
@@ -2663,6 +2686,7 @@ const areaTotal=r=>(r.talhoes||[]).reduce((s,n)=>s+(Number(r.areas?.[n])||haDe(n
 function renderCampos(vals){
   $("#talhoes-box").hidden=tipo==="chuva"; $("#f-fim-box").hidden=tipo==="chuva"; fimNota();
   if(talhoesSel.size&&tipo!=="chuva") renderAreas();
+  try{renderLavSel()}catch{}
   renderNomeSug();
   $("#sit-box").hidden=tipo==="chuva";
   $("#campos").innerHTML=TIPOS[tipo].campos.map(c=>{
@@ -2746,7 +2770,7 @@ $("#lb").onclick=e=>{if(e.target!==$("#lb-img")) fecharFoto()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#lb").hidden) fecharFoto()});
 function flash(msg){$("#toast").textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(()=>$("#toast").textContent="",3500)}
 
-$("#f-data").addEventListener("change",()=>{if(talhoesSel.size&&tipo!=="chuva") renderAreas()});
+$("#f-data").addEventListener("change",()=>{try{renderLavSel()}catch{} if(talhoesSel.size&&tipo!=="chuva") renderAreas()});
 /* ---------- v127: lançamento executado em vários talhões ou várias lavouras vira um lançamento para cada um ----------
    Ex.: fungicida no Talhão 1 (Neo 510, 40,5 ha) e no Talhão 2 (49 ha) no mesmo lançamento → dois lançamentos executados,
    mesmos produtos e doses, cada um com a sua área (o estoque baixa a mesma soma). Programado continua um só. */
@@ -2763,8 +2787,7 @@ function planoDivisao(doc){
     if(ids&&ids.length>1){
       let it=ids.map(k=>({k,area:k==="livre"?livre:(ps.find(P=>P.key===k)?.area||0),P:ps.find(P=>P.key===k)||null}));
       const soma=it.reduce((s,x)=>s+x.area,0);
-      if(todo){const resto=a-soma; if(resto>0.5) it.push({k:"livre",area:resto,P:null})}
-      else if(soma>0&&Math.abs(soma-a)>0.05) it.forEach(x=>x.area=x.area*a/soma);
+      if(soma>0&&Math.abs(soma-a)>0.05) it.forEach(x=>x.area=x.area*a/soma); // a sobra (ou a falta) é repartida entre as lavouras, pelo tamanho de cada uma
       for(const x of it) if(x.area>0.005) pecas.push({t,area:+x.area.toFixed(2),k:x.k,P:x.P,ps});
     }else pecas.push({t,area:a,k:Array.isArray(ex)?ex[0]:ex||null,P:Array.isArray(ex)&&ex.length===1?ps.find(P=>P.key===ex[0])||null:null,ps});
   }
@@ -2785,7 +2808,7 @@ function docsDivididos(doc,pecas){
     d.divGrupo=g; d.divParte=`${i+1}/${pecas.length}`;
     return d});
 }
-const pecaTxt=x=>`${x.t}${x.P?" · "+window.ciParteNome(x.P):x.k==="livre"?" · área livre":""} (${num(x.area)} ha)`;
+const pecaTxt=x=>x.P?`${window.ciParteNome(x.P)} · ${num(x.area)} ha do ${x.t}`:x.k==="livre"?`área livre · ${num(x.area)} ha do ${x.t}`:`${x.t} (${num(x.area)} ha)`;
 function notaDivisao(){
   let n=$("#areas-div"); if(!n){n=document.createElement("p"); n.id="areas-div"; n.className="note areas-div"; $("#areas").after(n)}
   const pl=tipo!=="chuva"&&talhoesSel.size?planoDivisao({tipo,data:$("#f-data").value||todayISO(),talhoes:TALHOES.map(t=>t.n).filter(x=>talhoesSel.has(x)),areas:{...areasSel},partes:{...partesSel}}):null;

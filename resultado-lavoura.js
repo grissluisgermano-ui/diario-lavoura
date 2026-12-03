@@ -50,7 +50,7 @@
       L.cultivares=[...new Set(L.ps.map(p=>p.campos?.cultivar).filter(Boolean))];
       L.id=nk(L.cultura)+"_"+L.sy+(L.pai?"_"+(L.cv||"sem").replace(/[^a-z0-9]+/g,"-"):"");
       L.psIds=new Set(L.ps.map(p=>p.id));
-      L.nome=L.pai?`${L.cultura} · ${L.cultivar||"sem variedade"}`:L.subs?`${L.cultura} (todas as variedades)`:L.cultura;
+      L.nome=L.pai?`${L.cultura} ${L.cultivar||"(sem variedade)"} · ${num(L.area)} ha do ${L.talhoes.join(" e ")}`:L.subs?`${L.cultura} (todas as variedades)`:L.cultura;
     }
     // colheitas e fim: colheita da mesma cultura (ou sem cultura) nos talhões, depois do plantio e antes da próxima lavoura da mesma cultura
     for(const L of ls){
@@ -258,7 +258,7 @@
     if(!box){box=document.createElement("div"); box.id="rlv-box"; box.className="pn-card rlv-box"; const k=document.getElementById("rsf-kpis"); (k?k.parentNode:v).insertBefore(box,k?k.nextSibling:null)}
     const ls=lista();
     box.innerHTML=`<h3>Resultado de cada lavoura <small>do manejo antes do plantio até a venda, sem cortar pela safra</small></h3>
-      ${ls.length?`<div class="rlv-lista">${ls.map(L=>`<button type="button" class="rlv-it${L.pai?" rlv-sub":""}" data-rl="${L.id}"><b>${esc(L.pai?"↳ "+(L.cultivar||"sem variedade"):L.nome)}</b> <span>${esc(L.talhoes.join(", "))} · ${num(L.area)} ha · plantio ${brDate(L.plantio)}</span><em class="${L.colhida?"ok":L.encerrada?"":"campo"}">${L.colhida?`colhida ${brDate(L.fim)}`:L.encerrada?"encerrada":"no campo"}</em></button>`).join("")}</div>`
+      ${ls.length?`<div class="rlv-lista">${ls.map(L=>`<button type="button" class="rlv-it${L.pai?" rlv-sub":""}" data-rl="${L.id}"><b>${esc(L.pai?"↳ "+L.cultura+" "+(L.cultivar||"(sem variedade)"):L.nome)}</b> <span>${esc(L.talhoes.join(", "))} · ${num(L.area)} ha · plantio ${brDate(L.plantio)}</span><em class="${L.colhida?"ok":L.encerrada?"":"campo"}">${L.colhida?`colhida ${brDate(L.fim)}`:L.encerrada?"encerrada":"no campo"}</em></button>`).join("")}</div>`
         :`<p class="note">Nenhum plantio lançado ainda.</p>`}`;
     box.querySelectorAll("[data-rl]").forEach(b=>b.onclick=()=>abre(b.dataset.rl));
   }

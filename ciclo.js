@@ -51,7 +51,7 @@ linhaCampos=function(r){
     }
     { // em qual lavoura do talhão (quando o talhão tem mais de uma, ou o lançamento é de outra parte dele)
       const lv=[]; for(const t of r.talhoes){const ps=partes(t,r.tipo==="colheita"?soma(r.data,-1):r.data); if(!ps.length) continue;
-        const x=parteTxt(r,t,ps); if(x&&x!=="talhão todo") lv.push((r.talhoes.length>1?t+": ":"")+x)}
+        const x=parteTxt(r,t,ps); if(x&&x!=="talhão todo") lv.push(x)}
       if(lv.length) out.push({k:"Lavoura",v:lv.join(" · ")});
     }
     if(r.tipo==="aplicacao"&&Number(r.campos?.carencia)>0) out.push({k:"Fim da carência",v:brDate(soma(r.data,Number(r.campos.carencia)))});
@@ -119,7 +119,9 @@ function lavouras(t,data){
 const lavCache={regs:null,m:new Map()};
 function lavC(t,d){if(lavCache.regs!==registros){lavCache.regs=registros; lavCache.m=new Map()} const k=t+"|"+d; if(!lavCache.m.has(k)) lavCache.m.set(k,lavouras(t,d)); return lavCache.m.get(k)}
 function partes(t,data){return lavC(t,data).flatMap(g=>g.vars.map(v=>({key:v.p.id,cultura:g.cultura,cultivar:v.cultivar,k:g.k,kv:v.k,area:v.area,p:v.p,ps:v.ps,dap:v.dap,dae:v.dae,emergencia:v.emergencia})))}
-const parteNome=P=>[P.cultura,P.cultivar].filter(Boolean).join(" · ")||"Lavoura";
+const parteNome=P=>[P.cultura,P.cultivar].filter(Boolean).join(" ")||"Lavoura";
+// a lavoura é o principal; o talhão é só onde ela está: "Soja Neo 510 · 40,5 ha do Talhão 1"
+const lavNome=(P,t,area)=>`${parteNome(P)} · ${num(area??P.area)} ha${t?" do "+t:""}`;
 const pdCache={regs:null,m:new Map()};
 function parteDe(r,t){ // null = talhão todo · [] = outra área · [ids] = lavouras
   if(pdCache.regs!==registros){pdCache.regs=registros; pdCache.m=new Map()}
@@ -150,7 +152,7 @@ function parteCalc(r,t){
   return [];
 }
 const naParte=(r,t,P)=>{if(!P) return true; const k=parteDe(r,t); return k===null||k.some(id=>id===P.key||P.ps.some(p=>p.id===id))};
-window.ciPartes=partes; window.ciParteDe=parteDe; window.ciParteNome=parteNome;
+window.ciPartes=partes; window.ciParteDe=parteDe; window.ciParteNome=parteNome; window.ciLavNome=lavNome;
 // escolha por talhão: "" = tudo · "p:<id do plantio>" (guardada neste aparelho; "c:"/"v:" = formato antigo)
 let escolha={}; try{escolha=JSON.parse(localStorage.getItem("ci-escolha")||"{}")}catch{}
 const guarda=()=>{try{localStorage.setItem("ci-escolha",JSON.stringify(escolha))}catch{}};
@@ -263,7 +265,7 @@ function periodo(t,forca){ // forca: undefined = a escolha da tela · null = tud
       for(const p of ls.flatMap(P=>P.ps)) if(p.campos?.inicio&&p.campos.inicio<ini) ini=p.campos.inicio;
     }
     const c=L?{p:L.p,dap:L.dap,dae:L.dae,colheita:null,cultura:L.cultura,cultivar:L.cultivar}:null;
-    const tit=L?`${parteNome(L)} · ${num(L.area)} ha`:ls.map(P=>`${parteNome(P)} ${num(P.area)} ha`).join(" + ");
+    const tit=L?lavNome(L,t):ls.map(P=>lavNome(P)).join(" + ");
     return {c,ini,fim:null,tit:tit+` · safra ${safraLab(safraDe((L||ls[0]).p.data))}`,ls,sel,L,filtro:L?r=>naParte(r,t,L):null};
   }
   const c=ciclo(t,hoje);
@@ -276,10 +278,10 @@ function periodo(t,forca){ // forca: undefined = a escolha da tela · null = tud
 }
 // em qual lavoura está o lançamento (para o "Tudo" com mais de uma lavoura)
 function parteTxt(r,t,ls){const k=parteDe(r,t); if(k===null) return ls.length>1?"talhão todo":"";
-  const ns=ls.filter(P=>k.some(id=>id===P.key||P.ps.some(p=>p.id===id))).map(parteNome);
+  const ns=ls.filter(P=>k.some(id=>id===P.key||P.ps.some(p=>p.id===id))).map(P=>lavNome(P,t));
   if(ns.length) return ns.length===ls.length?"":ns.join(" + ");
-  const fut=k.map(id=>registros.find(x=>x.id===id)).filter(Boolean); if(fut.length) return fut.map(p=>parteNome({cultura:p.campos?.cultura,cultivar:p.campos?.cultivar})+" (a plantar)").join(" + ");
-  return "outra área";}
+  const fut=k.map(id=>registros.find(x=>x.id===id)).filter(Boolean); if(fut.length) return fut.map(p=>lavNome({cultura:p.campos?.cultura,cultivar:p.campos?.cultivar},t,Number(p.areas?.[t])||haDe(t))+" (a plantar)").join(" + ");
+  return "outra área do "+t;}
 function telaTalhao(){
   const el=$("#ct-tela"); if(!el||!aberto) return;
   const t=aberto, hoje=todayISO(), {c,ini,fim,tit,ls,sel,L,filtro}=periodo(t);
@@ -335,7 +337,7 @@ function textoTalhao(t,o={}){
   if(lsT.length>1&&Object.keys(o).some(k=>k.startsWith("pt_"))){const ch=lsT.filter(P=>o["pt_"+P.key]); esc1=ch.length===1?ch[0]:{varias:ch.length?ch:lsT}}
   const multi=esc1&&esc1.varias, {c,ini,fim,tit:tit0,filtro:f0}=periodo(t,esc1===undefined?undefined:multi?null:esc1), ha=haDe(t);
   const filtro=multi&&multi.length<lsT.length?r=>multi.some(P=>naParte(r,t,P)):f0;
-  const tit=multi?multi.map(P=>`${parteNome(P)} ${num(P.area)} ha`).join(" + "):tit0;
+  const tit=multi?multi.map(P=>lavNome(P)).join(" + "):tit0;
   const marca=multi?r=>{const x=parteTxt(r,t,multi); return x?` [${x}]`:""}:()=>"";
   const dt=d=>{const b=brDate(d); return b.slice(0,6)+b.slice(8)}; // dd/mm/aa
   const rs=registros.filter(r=>r.tipo!=="chuva"&&tem(r,t)&&r.data>=ini&&(!fim||r.data<=fim)&&(!filtro||filtro(r)))
@@ -357,7 +359,7 @@ function textoTalhao(t,o={}){
   if(typeof propCfg!=="undefined"&&propCfg.nome) L.push(propCfg.nome);
   if(multi){
     for(const P of multi){const a=ultimaAplic(t,hoje,P.p.data,r=>naParte(r,t,P));
-      L.push(`• ${parteNome(P)} (${num(P.area)} ha): plantio em ${brDate(P.p.data)} · *${P.dap} DAP*${P.dae!=null?` · ${P.dae} DAE`:""}${a?` · última aplicação há ${dias(a.data,hoje)} dias`:""}`)}
+      L.push(`• ${lavNome(P,t)}: plantio em ${brDate(P.p.data)} · *${P.dap} DAP*${P.dae!=null?` · ${P.dae} DAE`:""}${a?` · última aplicação há ${dias(a.data,hoje)} dias`:""}`)}
   }else if(c){
     L.push(`Plantio em ${brDate(c.p.data)}${c.p.campos?.emergencia?` · emergência em ${brDate(c.p.campos.emergencia)}`:""}${c.colheita?` · colhido em ${brDate(c.colheita.data)}`:""}`);
     if(!c.colheita){const a=ultimaAplic(t,hoje,c.p.data,filtro);
@@ -386,7 +388,7 @@ function enviar(t){
   const temLocal=!!(window.mpLocal&&window.mpLocal(t)), temPts=!!(window.mpPontosDo&&window.mpPontosDo(t).length);
   const ls=partes(t,todayISO()), sel=selDe(t,ls);
   compartilhar({titulo:`Enviar ${t} ao agrônomo`,
-    opcoes:[...(ls.length>1?ls.map(P=>({k:"pt_"+P.key,l:`🌱 ${parteNome(P)} (${num(P.area)} ha)`,on:!sel.P||sel.P===P})):[]),{k:"chuva",l:"Chuva (total e últimos 15 dias)",on:true},{k:"chuvaDia",l:"Chuva dia a dia",on:false},{k:"obs",l:"Observações dos lançamentos",on:true},
+    opcoes:[...(ls.length>1?ls.map(P=>({k:"pt_"+P.key,l:`🌱 ${lavNome(P,t)}`,on:!sel.P||sel.P===P})):[]),{k:"chuva",l:"Chuva (total e últimos 15 dias)",on:true},{k:"chuvaDia",l:"Chuva dia a dia",on:false},{k:"obs",l:"Observações dos lançamentos",on:true},
       ...(temLocal?[{k:"local",l:"Localização do talhão (Google Maps)",on:true}]:[]),...(temPts?[{k:"pontos",l:"Pontos marcados no talhão",on:false}]:[]),...(window.mpSede&&window.mpSede()?[{k:"sede",l:"Localização da sede",on:false}]:[])],
     gerar:o=>textoTalhao(t,o),
     desenho:window.mpDesenhoTalhao?window.mpDesenhoTalhao(t):null,
