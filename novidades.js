@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:128,data:"03/12/2026",titulo:"DAP e \"desde a aplicação anterior\" pela lavoura",tags:["DAP","DAE","DAA","aplicação","lavoura","talhão"],
+   texto:"Nos lançamentos (Histórico, tela do talhão e Programação), o Ciclo (DAP/DAE) e o \"Desde a aplicação anterior\" agora contam só a lavoura do lançamento. Antes, num talhão com duas lavouras, o app usava o plantio mais novo e a última aplicação do talhão inteiro. Por isso a 1ª Fungicida da Soja Neo 510 aparecia com 3 DAP e 3 dias, contando a Soja BMX Titanium.\n\nQuando o lançamento é do talhão todo, aparece o DAP de cada lavoura.",
+   onde:[{view:"historico",l:"Lavoura → Histórico"}]},
   {v:127,data:"03/12/2026",titulo:"Mesma variedade plantada em datas diferentes",tags:["talhão","lavoura","variedade","plantio","DAP","dividir"],
    texto:"Quando a mesma variedade é plantada no mesmo talhão com mais de 5 dias de diferença, cada plantio vira uma lavoura, com o seu DAP. Exemplo: Talhão 3, Soja DM 54i57 · plantio 19/10 · 40 ha e Soja DM 54i57 · plantio 27/10 · 22,5 ha.\n\nAté 5 dias de diferença (parada por chuva, por exemplo) continua sendo a mesma lavoura.\n\nUma aplicação feita no talhão todo (ex.: a limpa nos 62,5 ha) continua sendo lançada uma vez só. Ao marcar como executada, ela vira um lançamento para cada plantio, com a área de cada um. No Resultado da lavoura (Financeiro), a variedade continua junta.",
    onde:[{view:"painel",sel:"#ci-box",l:"Painel → Talhões hoje"}]},
