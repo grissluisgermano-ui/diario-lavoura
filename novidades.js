@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:130,data:"04/12/2026",titulo:"Nota lançada duas vezes com fornecedor diferente",tags:["notas","nota","repetida","dobro","duplicada","financeiro"],
+   texto:"O Relatório de notas agora acha também a nota lançada duas vezes quando uma ficou sem fornecedor ou com outro nome (ex.: uma lançada à mão e a outra pelo XML): mesmo número de NF e mesmo valor.\n\nElas aparecem com o selo \"⚠️ Pode ser a mesma nota\" e uma caixa com as duas lado a lado:\n- \"Ficar com esta e apagar a outra\" (2 toques): a foto/PDF da outra passa para a que fica, e o que sair vai para a Lixeira (30 dias);\n- \"São notas diferentes\": não avisa mais sobre esse par.\n\nE para não acontecer de novo: ao importar o XML ou lançar uma conta com o mesmo número de NF e o mesmo valor, o app avisa antes.",
+   onde:[{view:"estoque",sel:"#rn-rel",l:"Estoque → Notas fiscais → Relatório de notas"}]},
   {v:129,data:"03/12/2026",titulo:"Fim do \"Comprar 0 L\" no estoque",tags:["estoque","programação","comprar","saldo","falta"],
    texto:"Na Programação, \"Produtos necessários × estoque\" mostrava \"Comprar 0 L\" quando o que precisava era igual ao saldo (ex.: Versatilis 45 L × 45 L). A dose fica gravada com algumas casas e, multiplicada pela área, dá 45,00002 L, e o app tratava essa sobra de arredondamento como falta.\n\nAgora o app inteiro usa uma regra só: diferença menor que 0,05% (ou menos de meio mL/grama) não é falta. Vale para a Programação, para os avisos no Lançar e para as sementes por embalagem.",
    onde:[{view:"programacao",sel:"#pg-nec-box",l:"Lavoura → Programação → Produtos necessários × estoque"}]},

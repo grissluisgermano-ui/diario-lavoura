@@ -32,6 +32,7 @@ function doXml(d){
 
 /* ---------- junta tudo, uma linha por nota ---------- */
 function montar(){
+  ligaDifs();
   const byCh=new Map(), byK=new Map(), lista=[];
   const kDe=(nf,emit)=>{const n=nfDig(nf); return n&&L()?.nfKey?L().nfKey(nf,emit):""};
   const pega=(chave,nf,emit)=>{
@@ -111,8 +112,26 @@ function montar(){
     }
     n.busca=normN([n.numero,n.emit,n.razao,n.dest,n.contrato,...n.prods,...n.parcs.flatMap(l=>[l.descricao,...(l.itens||[]).map(i=>i.desc)])].join(" "));
   }
+  // v130: mesma NF e mesmo valor em linhas separadas (ex.: uma lançada à mão sem fornecedor e outra pelo XML) = "pode ser a mesma nota"
+  const porNum=new Map(); for(const n of lista) if(n.lancada&&!n.cancelada&&n.numero&&!n.grao&&!n.remessa) (porNum.get(n.numero)||porNum.set(n.numero,[]).get(n.numero)).push(n);
+  const vNota=n=>Math.abs(n.total||n.vFin||n.vEst||0);
+  for(const ns of porNum.values()){ if(ns.length<2) continue;
+    for(let i=0;i<ns.length;i++) for(let j=i+1;j<ns.length;j++){const a=ns[i], b=ns[j], va=vNota(a), vb=vNota(b);
+      if(!(va>0)||Math.abs(va-vb)>Math.max(0.05,va*0.005)) continue;
+      if(difs.has(parKey(a,b))) continue;
+      (a.gemeas??=[]).push(b); (b.gemeas??=[]).push(a)}
+  }
+  for(const n of lista) if(n.gemeas) n.dupla=true;
   return lista.sort((a,b)=>String(b.data).localeCompare(String(a.data))||(+b.numero||0)-(+a.numero||0));
 }
+/* pares marcados "São notas diferentes" (config/notas.diferentes, vale para os dois usuários) */
+let difs=new Set(), difsLig=false;
+const parKey=(a,b)=>[chaveN(a),chaveN(b)].sort().join(" ~ ");
+function ligaDifs(){ if(difsLig||typeof db==="undefined"||!db) return; difsLig=true;
+  try{db.collection("config").doc("notas").onSnapshot(sn=>{difs=new Set((sn.exists&&sn.data()?.diferentes)||[]); try{window.rnRender?.()}catch{}})}catch{difsLig=false}}
+/* qual das duas fica: a que tem mais dados (XML/chave, estoque, fornecedor) */
+const nota_pontos=n=>(n.xml?8:0)+(n.chave?4:0)+(n.est?2:0)+(n.emit&&n.emit!=="Fornecedor não informado"?1:0);
+const descNota=n=>`NF ${n.numero} · ${n.emit} · ${br(n.valor)}${n.xml?" · pelo XML":n.chave?" · com chave":" · lançada à mão"}${n.parcs.length?" · "+n.parcs.map(l=>l.status==="pago"?`paga em ${dt(l.pagoEm||l.vencimento)}`:`vence ${dt(l.vencimento)}`).join(", "):""}${n.est?" · no estoque":""}`;
 const SIT1={lancada:"lançada",falta:"recebida, falta lançar",ignorada:"ignorada",cancelada:"cancelada"}, SITN={lancada:"lançadas",falta:"recebidas, falta lançar",ignorada:"ignoradas",cancelada:"canceladas"};
 const SIT={lancada:"Lançada",falta:"Recebida, falta lançar",ignorada:"Ignorada",cancelada:"Cancelada"};
 const pagTxt=n=>n.pag==="pago"?(n.venda?"Recebida":"Paga"):n.pag==="aberto"?`Em aberto${n.venceEm?" · vence "+dt(n.venceEm):""}`:n.pag==="parcial"?`Parcial · falta ${br(n.aberto)}`:"";
@@ -149,7 +168,7 @@ function periodo(){
 function filtra(ls){
   const P=periodo(), q=normN(st.q);
   return ls.filter(n=>(!P.de||(n.data&&n.data>=P.de&&n.data<=P.ate))&&(!st.sit||n.sit===st.sit)&&(!st.forn||n.emit===st.forn)&&(!st.dest||n.dest===st.dest)
-    &&(!st.onde||(st.onde==="est"?n.est&&!n.fin:st.onde==="fin"?n.fin&&!n.est:st.onde==="ambos"?n.est&&n.fin:st.onde==="ret"?n.retirada:st.onde==="aberto"?n.pag==="aberto"||n.pag==="parcial":st.onde==="rep"?n.repetida:st.onde==="graos"?n.grao||n.remessa||(n.venda&&!n.fin&&!n.est):true))
+    &&(!st.onde||(st.onde==="est"?n.est&&!n.fin:st.onde==="fin"?n.fin&&!n.est:st.onde==="ambos"?n.est&&n.fin:st.onde==="ret"?n.retirada:st.onde==="aberto"?n.pag==="aberto"||n.pag==="parcial":st.onde==="rep"?n.repetida||n.dupla:st.onde==="graos"?n.grao||n.remessa||(n.venda&&!n.fin&&!n.est):true))
     &&(!q||q.split(" ").every(w=>n.busca.includes(w))));
 }
 const sel=(id,lab,opts,v)=>`<div class="field"><label for="${id}">${lab}</label><select id="${id}">${opts.map(([k,l])=>`<option value="${e(k)}"${k===v?" selected":""}>${e(l)}</option>`).join("")}</select></div>`;
@@ -157,7 +176,7 @@ const chaveN=n=>n.chave||n.numero+"|"+n.emit;
 function linha(n){
   const ab=st.abertos.has(chaveN(n));
   const sel_=n.sit==="cancelada"?`<span class="pill venc">Cancelada</span>`:n.sit==="falta"?`<span class="pill rn-falta">Falta lançar</span>`:n.sit==="ignorada"?`<span class="pill rn-ign">Ignorada</span>`:"";
-  const onde=[n.est?`<span class="rn-tag rn-est">📦 Estoque</span>`:"",n.fin?`<span class="rn-tag rn-fin">💲 Financeiro</span>`:"",n.retirada&&!n.devol?`<span class="rn-tag rn-ret">Retirada do contrato${n.contrato?" "+e(n.contrato):""} · já paga</span>`:"",n.grao?`<span class="rn-tag rn-est">🌾 Grãos: venda de ${e(n.graoTxt)}</span>`:n.venda?`<span class="rn-tag">Venda</span>`:"",n.remessa?`<span class="rn-tag">📦 Entrega no depósito (não é venda)</span>`:"",n.devol?`<span class="rn-tag">↩️ Devolução${n.contrato?" · abatida do contrato "+e(n.contrato):""}</span>`:"",n.anexos.length?`<span class="rn-tag">📎 ${n.anexos.length} anexo${n.anexos.length>1?"s":""}</span>`:"",n.repetida?`<span class="rn-tag rn-rep">⚠️ Lançada em dobro</span>`:""].join("");
+  const onde=[n.est?`<span class="rn-tag rn-est">📦 Estoque</span>`:"",n.fin?`<span class="rn-tag rn-fin">💲 Financeiro</span>`:"",n.retirada&&!n.devol?`<span class="rn-tag rn-ret">Retirada do contrato${n.contrato?" "+e(n.contrato):""} · já paga</span>`:"",n.grao?`<span class="rn-tag rn-est">🌾 Grãos: venda de ${e(n.graoTxt)}</span>`:n.venda?`<span class="rn-tag">Venda</span>`:"",n.remessa?`<span class="rn-tag">📦 Entrega no depósito (não é venda)</span>`:"",n.devol?`<span class="rn-tag">↩️ Devolução${n.contrato?" · abatida do contrato "+e(n.contrato):""}</span>`:"",n.anexos.length?`<span class="rn-tag">📎 ${n.anexos.length} anexo${n.anexos.length>1?"s":""}</span>`:"",n.repetida?`<span class="rn-tag rn-rep">⚠️ Lançada em dobro</span>`:"",n.dupla?`<span class="rn-tag rn-rep">⚠️ Pode ser a mesma nota</span>`:""].join("");
   const pg=n.pag?`<span class="rn-pag rn-${n.pag}">${e(pagTxt(n))}</span>`:"";
   const det=ab?`<div class="rn-det">
       ${n.repetida?`<div class="rn-repbox"><b>⚠️ Esta nota foi lançada mais de uma vez</b>
@@ -165,6 +184,13 @@ function linha(n){
         ${n.repF.length?`<span>No Financeiro, parcela${n.repF.length>1?"s":""} repetida${n.repF.length>1?"s":""}: ${n.repF.map(l=>`${dt(l.vencimento)} ${br(l.valor)}${l.status==="pago"?" (paga)":""}`).join(", ")}</span>`:""}
         <button type="button" class="btn rn-tirar" data-rntira="${e(chaveN(n))}">Tirar a repetição (deixar só uma vez)</button>
         <span class="note">O que sair fica 30 dias na Lixeira (Histórico) e pode voltar.</span></div>`:""}
+      ${n.dupla?n.gemeas.map(g=>{const fica=nota_pontos(n)>=nota_pontos(g);
+        return `<div class="rn-repbox"><b>⚠️ Pode ser a mesma nota lançada duas vezes</b>
+        <span>Esta: ${e(descNota(n))}</span><span>Outra: ${e(descNota(g))}</span>
+        ${n.fin&&g.fin&&n.pag==="pago"&&g.pag==="pago"?`<span>As duas estão pagas: o valor saiu duas vezes do caixa. Fica o pagamento da que você escolher.</span>`:""}
+        <button type="button" class="btn rn-tirar" data-rnjunta="${e(chaveN(n))}" data-outra="${e(chaveN(g))}">Ficar com esta e apagar a outra${fica?" (recomendado)":""}</button>
+        <button type="button" class="btn ghost fn-mini" data-rndif="${e(parKey(n,g))}">São notas diferentes</button>
+        <span class="note">Os anexos (foto/PDF) da outra passam para esta. ${fica?"":"A outra tem mais dados (XML/estoque): talvez seja melhor ficar com ela. "}O que sair fica 30 dias na Lixeira.</span></div>`}).join(""):""}
       ${n.razao&&normN(n.razao)!==normN(n.emit)?`<div><span>Razão social</span><b>${e(n.razao)}</b></div>`:""}
       ${n.prods.length?`<div><span>Produtos no estoque</span><b>${n.prods.map(e).join(", ")}</b></div>`:""}
       ${n.parcs.length?`<div><span>Parcelas</span><b>${n.parcs.slice().sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))).map(l=>`${dt(l.vencimento)} ${br(l.valor)} ${l.status==="pago"?"✓":"(aberta)"}`).join(" · ")}</b></div>`:""}
@@ -187,6 +213,7 @@ function linha(n){
   </article>`;
 }
 let ultimo=[];
+window.rnRender=()=>render();
 function render(){
   const box=$("#rn-rel"); if(!box||box.hidden) return;
   const ls=montar(), h=hoje(), sy=safraDe_(h);
@@ -204,18 +231,18 @@ function render(){
   const aberto=val.reduce((s,n)=>s+(n.venda?0:n.aberto),0);
   // grupos por mês
   const grupos=[]; for(const n of fs){const am=(n.data||"").slice(0,7); let g=grupos[grupos.length-1]; if(!g||g.am!==am){g={am,ns:[]}; grupos.push(g)} g.ns.push(n)}
-  const reps=ls.filter(n=>n.repetida);
+  const reps=ls.filter(n=>n.repetida||n.dupla);
   const foco=document.activeElement?.id;
   box.innerHTML=`<div class="rn-filtros">
       ${sel("rn-per","Período",[["mes0","Este mês"],["mes1","Mês passado"],["mesx","Escolher o mês…"],...safras.map(y=>["s"+y,"Safra "+sLab(y)]),...anos.map(a=>["a"+a,"Ano de "+a]),["tudo","Todas as datas"]],st.per)}
       ${st.per==="mesx"?`<div class="field"><label for="rn-mes">Mês</label><input type="month" id="rn-mes" value="${e(st.mes||h.slice(0,7))}"></div>`:""}
       ${sel("rn-sit","Situação",[["","Todas"],["lancada","Lançadas"],["falta","Recebidas, falta lançar"],["ignorada","Ignoradas"],["cancelada","Canceladas"]],st.sit)}
-      ${sel("rn-onde","Onde entrou",[["","Tudo"],["ambos","Estoque e Financeiro"],["est","Só no estoque"],["fin","Só no Financeiro"],["ret","Retiradas do contrato"],["aberto","Com conta em aberto"],["graos","Notas de grãos (venda / depósito)"],["rep","Lançadas em dobro"]],st.onde)}
+      ${sel("rn-onde","Onde entrou",[["","Tudo"],["ambos","Estoque e Financeiro"],["est","Só no estoque"],["fin","Só no Financeiro"],["ret","Retiradas do contrato"],["aberto","Com conta em aberto"],["graos","Notas de grãos (venda / depósito)"],["rep","Lançadas em dobro / pode ser a mesma"]],st.onde)}
       ${sel("rn-forn","Fornecedor",[["","Todos"],...forn.map(x=>[x,x])],st.forn)}
       ${sel("rn-dest","Nota em nome de",[["","Todos"],...dests.map(x=>[x,x])],st.dest)}
       <div class="field rn-busca"><label for="rn-q">Buscar</label><input type="search" id="rn-q" placeholder="Número da NF, produto, contrato…" value="${e(st.q)}"></div>
     </div>
-    ${reps.length&&st.onde!=="rep"?`<button type="button" class="rn-aviso" data-rnrep="1">⚠️ ${reps.length} nota${reps.length>1?"s":""} lançada${reps.length>1?"s":""} em dobro: ${reps.slice(0,3).map(n=>"NF "+e(n.numero)).join(", ")}${reps.length>3?"…":""} <b>Ver</b></button>`:""}
+    ${reps.length&&st.onde!=="rep"?`<button type="button" class="rn-aviso" data-rnrep="1">⚠️ ${reps.length} nota${reps.length>1?"s":""} lançada${reps.length>1?"s":""} em dobro: ${[...new Set(reps.map(n=>n.numero))].slice(0,3).map(x=>"NF "+e(x)).join(", ")}${reps.length>3?"…":""} <b>Ver</b></button>`:""}
     <div class="rn-res">
       <div class="rn-tot"><span>${e(P.rot)}</span><b>${fs.length} nota${fs.length===1?"":"s"}${totV?"":" · "+br(tot)}</b>${totV?`<small class="rn-cv">${totC?`Compras ${br(totC)} · `:""}Vendas ${br(totV)}</small>`:""}${aberto>0?`<small>Em aberto no Financeiro: ${br(aberto)}</small>`:""}</div>
       <div class="rn-chips">${["lancada","falta","ignorada","cancelada"].filter(k=>c(k).length).map(k=>`<button type="button" class="rn-chip rn-c-${k}${st.sit===k?" on":""}" data-rnsit="${k}"><b>${c(k).length}</b> ${(c(k).length===1?SIT1:SITN)[k]}<small>${br(cv(k))}</small></button>`).join("")}</div>
@@ -235,6 +262,12 @@ function render(){
   box.querySelectorAll("[data-rntira]").forEach(b=>b.onclick=()=>{
     if(!b.dataset.ok){b.dataset.ok="1"; b.textContent="Confirmar: tirar a repetição"; return}
     const n=ls.find(x=>chaveN(x)===b.dataset.rntira); if(n){b.disabled=true; tirarRep(n).then(()=>{window.ponte?.aviso?.(`NF ${n.numero}: repetição tirada.`,true); render()}).catch(err=>{console.error(err); b.disabled=false; b.textContent="Não consegui. Tente de novo."})}});
+  box.querySelectorAll("[data-rnjunta]").forEach(b=>b.onclick=()=>{
+    if(!b.dataset.ok){b.dataset.ok="1"; b.textContent="Confirmar: ficar com esta e apagar a outra"; return}
+    const n=ls.find(x=>chaveN(x)===b.dataset.rnjunta), g=ls.find(x=>chaveN(x)===b.dataset.outra); if(!n||!g) return;
+    b.disabled=true; juntar(n,g).then(()=>{window.ponte?.aviso?.(`NF ${n.numero}: ficou uma nota só.`,true); st.abertos.delete(chaveN(g)); render()}).catch(err=>{console.error(err); b.disabled=false; b.textContent="Não consegui. Tente de novo."})});
+  box.querySelectorAll("[data-rndif]").forEach(b=>b.onclick=async()=>{
+    b.disabled=true; try{await db.collection("config").doc("notas").set({diferentes:[...new Set([...difs,b.dataset.rndif])]},{merge:true}); difs.add(b.dataset.rndif); render()}catch(err){console.error(err); b.disabled=false}});
   box.querySelectorAll("[data-rnper]").forEach(b=>b.onclick=()=>{st.per=b.dataset.rnper; guarda(); render()});
   box.querySelectorAll("[data-rnanx]").forEach(inp=>inp.onchange=async()=>{
     const n=ls.find(x=>chaveN(x)===inp.dataset.rnanx), fs=[...inp.files]; inp.value=""; if(!n||!fs.length) return;
@@ -274,6 +307,40 @@ async function tirarRep(n){
       await db.collection("estoque").doc(id).set(doc);
     }
     for(const l of n.repF) await db.collection("fin_lanc").doc(l.id).delete();
+  }finally{if(p&&p.lote===lote) p.lote=null}
+}
+/* v130: duas linhas da mesma nota → fica "n", sai "g".
+   O que "n" já tem (estoque / Financeiro) sai de "g" (Lixeira); o que só "g" tem passa para "n" (ganha a chave/NF/fornecedor de "n").
+   Pagamento: se a parcela que fica está em aberto e a que sai está paga (mesmo valor), o pagamento passa para a que fica. Anexos passam juntos. */
+async function juntar(n,g){
+  const p=window.ponte, lote="jn"+Date.now().toString(36); if(p) p.lote=lote;
+  try{
+    const anx=[...n.anexos]; for(const a of g.anexos) if(!anx.some(b=>b.id===a.id)) anx.push(a);
+    const emitN=n.emit!=="Fornecedor não informado"?n.emit:"";
+    // Financeiro
+    if(n.fin){
+      const abertas=n.parcs.filter(l=>l.status!=="pago");
+      for(const l of g.parcs){
+        if(l.status==="pago"){const alvo=abertas.find(a=>Math.abs((+a.valor||0)-(+l.valor||0))<=Math.max(0.05,(+l.valor||0)*0.01));
+          if(alvo){abertas.splice(abertas.indexOf(alvo),1); const {id,...doc}=alvo; const pg={status:"pago",pagoEm:l.pagoEm||null,contaId:l.contaId||null};
+            for(const k of ["valorPago","quitPontos","quitGraos","semCaixa"]) if(l[k]!=null) pg[k]=l[k];
+            await db.collection("fin_lanc").doc(id).set({...doc,...pg}); Object.assign(alvo,pg)}}
+        await db.collection("fin_lanc").doc(l.id).delete();
+      }
+    }else for(const l of g.parcs){const {id,...doc}=l; await db.collection("fin_lanc").doc(id).set({...doc,nf:n.numero||doc.nf,...(n.chave?{chave:n.chave}:{}),...(emitN?{pessoa:emitN}:{})})}
+    // Estoque
+    const porProd=new Map(); for(const t of g.ents){const a=porProd.get(t.e.id)||{e:t.e,is:new Set()}; a.is.add(t.i); porProd.set(t.e.id,a)}
+    for(const {e:pr,is} of porProd.values()){
+      const {id,...doc}=pr;
+      if(n.est){const fora=(pr.entradas||[]).filter((_,k)=>is.has(k)); doc.entradas=(pr.entradas||[]).filter((_,k)=>!is.has(k));
+        await window.ponte?.lixeira?.guardar?.({colecao:"estoque",docId:id,dados:{...doc,entradas:pr.entradas||[]},entradas:fora})}
+      else{const fid=n.parcs[0]?.grupo||n.parcs[0]?.id; doc.entradas=(pr.entradas||[]).map((x,k)=>is.has(k)?{...x,nf:n.numero||x.nf,...(n.chave?{chave:n.chave}:{}),...(emitN?{origem:emitN}:{}),...(fid?{finId:fid,doFinanceiro:true}:{})}:x)}
+      await db.collection("estoque").doc(id).set(doc);
+    }
+    // XML guardado só na que sai: a que fica passa a ter a mesma chave (fica junto na próxima leitura)
+    if(g.nfeDoc&&!n.nfeDoc&&!n.chave){for(const l of n.parcs){const {id,...doc}=l; await db.collection("fin_lanc").doc(id).set({...doc,chave:g.chave})}}
+    // anexos: depois de tudo, na nota que ficou
+    if(anx.length>n.anexos.length){const n2=montar().find(x=>x.numero===n.numero&&(chaveN(x)===chaveN(n)||(n.chave&&x.chave===n.chave)))||n; await gravaAnexos(n2,anx)}
   }finally{if(p&&p.lote===lote) p.lote=null}
 }
 async function baixarXlsx(){

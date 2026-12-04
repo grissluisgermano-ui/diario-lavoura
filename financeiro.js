@@ -715,7 +715,9 @@ async function salvarLanc(ev){
   const pago=fnSit==="pago"?{status:"pago",pagoEm:$("#fn-pago-em").value||parcs[0].venc,contaId:$("#fn-conta").value||null}:{status:"aberto"};
   if(!fnEdit&&fnNat==="pagar"&&(fnChave||base.nf)){ // mesma nota já lançada: avisa e só salva no 2º toque
     const ja=jaLancada(fnChave,base.nf,base.pessoa), k=fnChave||nfKey(base.nf,base.pessoa);
-    if(ja&&$("#fn-salvar").dataset.dup!==k){$("#fn-salvar").dataset.dup=k; flash("#fn-toast",`⚠️ A NF ${base.nf||""} já está no Financeiro (${ja.descricao}${ja.vencimento?", vence "+brDate(ja.vencimento):""}). Se for outra nota, toque em Salvar de novo.`); return}}
+    if(ja&&$("#fn-salvar").dataset.dup!==k){$("#fn-salvar").dataset.dup=k; flash("#fn-toast",`⚠️ A NF ${base.nf||""} já está no Financeiro (${ja.descricao}${ja.vencimento?", vence "+brDate(ja.vencimento):""}). Se for outra nota, toque em Salvar de novo.`); return}
+    const pv=!ja&&!fnChave&&nfProvavel(base.nf,base.pessoa,parcs.reduce((t,p)=>t+p.valor,0)), k2="pv|"+k;
+    if(pv&&$("#fn-salvar").dataset.dup!==k2){$("#fn-salvar").dataset.dup=k2; flash("#fn-toast",`⚠️ Já existe a NF ${base.nf} ${pv.pessoa?"de "+pv.pessoa:"sem fornecedor"} com o mesmo valor (${pv.descricao}). Pode ser a mesma nota. Se for outra, toque em Salvar de novo.`); return}}
   $("#fn-salvar").disabled=true;
   try{
     if(fnEdit){
@@ -914,11 +916,22 @@ window.finDadosXml=function(doc){
 const formaNota=fin=>!fin.dups.length?"avista":fin.dups.some(d=>prazoLongo(fin.data,d.venc))?"safra":"prazo";
 const nfKey=(nf,pessoa)=>String(nf||"").replace(/\D/g,"").replace(/^0+/,"")+"|"+norm(nomeCurto(pessoa)).split(" ")[0];
 const jaLancada=(chave,nf,emit)=>(chave&&fnLanc.find(l=>l.chave===chave))||(nf&&emit&&fnLanc.find(l=>l.nf&&l.natureza==="pagar"&&nfKey(l.nf,l.pessoa)===nfKey(nf,emit)))||null;
+// v130: mesma NF com fornecedor vazio/diferente e mesmo valor (ex.: lançada à mão sem fornecedor) = provável a mesma nota
+const nfDig=nf=>String(nf||"").replace(/\D/g,"").replace(/^0+/,"");
+const nfProvavel=(nf,emit,valor)=>{const d=nfDig(nf); if(!d) return null;
+  const ls=fnLanc.filter(l=>l.natureza==="pagar"&&nfDig(l.nf)===d&&nfKey(l.nf,l.pessoa)!==nfKey(nf,emit)); if(!ls.length) return null;
+  const grupos=new Map(); for(const l of ls){const k=l.chave||l.grupo||l.id; (grupos.get(k)||grupos.set(k,[]).get(k)).push(l)}
+  for(const g of grupos.values()){const t=g.reduce((a,l)=>a+(+l.valor||0),0), semForn=!String(g[0].pessoa||"").trim();
+    if(!(valor>0)||Math.abs(t-valor)<=Math.max(0.05,valor*0.005)||semForn&&!valor) return {...g[0],totalNota:t}}
+  return null};
 window.finTitulares=()=>[...new Set(fnLanc.map(l=>l.titular).filter(Boolean))];
 window.finNfOpcao=function(fin){
   if(!fin) return "";
   const ja=jaLancada(fin.chave,fin.numero,fin.emit);
   if(ja) return `<p class="note">Esta nota já está no Financeiro (${esc(ja.descricao)}).</p>`;
+  const pv=nfProvavel(fin.numero,fin.emit,fin.total);
+  if(pv) return `<div class="nf-ret"><b>⚠️ A NF ${esc(fin.numero)} já parece estar no Financeiro</b><span>Conta "${esc(pv.descricao)}"${pv.pessoa?" de "+esc(pv.pessoa):" sem fornecedor"}, ${brl(pv.totalNota)}${pv.status==="pago"?", paga em "+brDate(pv.pagoEm||pv.vencimento):""}. Mesmo número e mesmo valor: provavelmente é esta mesma nota${pv.chave?"":" lançada à mão"}. Por isso a caixa abaixo veio desmarcada.</span></div>
+    <label class="nf-chk fn-nfopt"><input type="checkbox" id="nf-fin"> Lançar mesmo assim no Financeiro (é outra nota)</label>`;
   const p=fin.dups.length?fin.dups.map(d=>`${brDate(d.venc)} ${brl(d.valor)}`).join(" · "):"sem parcelas na nota (vence na data da nota)";
   if(fin.retirada) return `<div class="nf-ret"><b>📦 Retirada do contrato ${esc(fin.contrato)}</b><span>Nota sem duplicata: o produto já foi pago no contrato e estava no depósito${fin.emit?" da "+esc(fin.emit):""}. Entra só no estoque, sem conta nova no Financeiro.</span></div>
     <label class="nf-chk fn-nfopt"><input type="checkbox" id="nf-fin"> Lançar mesmo assim no Financeiro (conta a pagar de ${brl(fin.total)})</label>`;
