@@ -76,7 +76,9 @@ function prepara(am,lista,titulo){
         const c=converteEmb(it.descricao,it.unidade,1);
         const cla=est?.classe||ag?.classe||classeDe(it.descricao);
         const peca=/^(PC|P[ÇC]A?S?|UN|UND|UNID|SV|SERV|JG|CJ|KIT|MT|M)$/i.test(String(it.unidade||"").trim())||/PARAFUSO|ROLAMENTO|FILTRO|CORREIA|RETENTOR|EMBOLO|ÊMBOLO|VEDA[CÇ]AO|MANGUEIRA|BICO|LAMPADA|PNEU|OLEO (LUBRIF|HIDRAUL|MOTOR)|GRAXA|DIESEL/i.test(it.descricao);
-        prods.set(k,{k,desc:it.descricao,uCom:it.unidade,est:!!(est||ag||INSUMO.test(it.descricao)||!peca),
+        const vaiEst=!!(est||ag||INSUMO.test(it.descricao)||!peca), cc=window.finClasseCat?.("",it.descricao)||"";
+        const dst=vaiEst&&cc!=="animais"&&cc!=="manutencao"?"__est":/DIESEL|GASOLINA|ARLA|COMBUST/i.test(it.descricao)?"combustivel":cc&&cc!=="insumos"?cc:peca?"manutencao":"outras_d";
+        prods.set(k,{k,desc:it.descricao,uCom:it.unidade,dst,est:dst==="__est",maquinaId:null,benfId:null,
           nome:est?.comercial||(ag?nomeLimpo(ag.marca):nomeLimpo(it.descricao)),gen:est?.generico||ag?.generico||"",classe:cla,un:est?.unidade||(c.un==="un"&&ag?ag.unidade:c.un),q:0,v:0,n:0});
       }
       const p=prods.get(k); n.itens.push({k,it});
@@ -110,14 +112,14 @@ function render(){
       <span class="nl-nt" data-for="nl-n${i}"><b>NF ${e(n.d.numero||"")} · ${e(n.fin?.emit||n.d.emit||"")}</b><small>${n.d.data?n.d.data.split("-").reverse().join("/"):""} · ${br(n.fin?.total||n.d.total)}${n.grao?"":` · ${n.itens.length} ite${n.itens.length===1?"m":"ns"}`}${n.grao?` · <span class="ne-grao">${e(window.vgResumo(n.grao))}</span>${n.grao.tipo==="remessa"?(n.rm?` · <span class="note">✓ romaneio de ${n.rm.data.split("-").reverse().join("/")}</span>`:` · <span class="falta">sem romaneio parecido na Colheita</span>`):""}`:""}${n.aviso||n.erro?` · <span class="falta">${e(n.aviso||n.erro)}</span>`:n.finJa?` · <span class="note">já no Financeiro: entra só no estoque</span>`:""}${n.fin?.retirada&&!n.devol?` · <span class="ne-ret">retirada do contrato ${e(n.fin.contrato)} — só estoque</span>`:""}</small></span>
       ${n.temSem&&!n.ok&&n.x?`<button type="button" class="link" data-nlsz="${i}">Lançar sozinha</button>`:""}${n.d.arquivo?`<button type="button" class="link" data-nldn="${i}">DANFE</button>`:`<button type="button" class="link" data-danfe="${e(n.d.id)}">DANFE</button>`}</div>`).join("")}</div>
     <h3 class="sub-h">Produtos (${usados.length})</h3>
-    <p class="note">Desmarque "Estoque" no que não é insumo (peças, diesel, serviços…): esses vão só para o Financeiro. O nome é o que fica no estoque; produtos iguais com nomes diferentes podem ser juntados escrevendo o mesmo nome.</p>
-    <div class="nl-prods">${usados.map(p=>`<div class="nl-prod${p.est?"":" off"}" data-nlp="${e(p.k)}">
-      <label class="nl-est"><input type="checkbox" class="nl-pe" ${p.est?"checked":""}> Estoque</label>
-      <div class="nl-pc"><small class="note">Na nota: ${e(p.desc)} · ${e(p.uCom)}${p.n>1?` · em ${p.n} notas`:""}</small>
-        <div class="nl-pg"><input class="nl-pn" list="dl-estoque" value="${e(p.nome)}" aria-label="Nome no estoque">
+    <p class="note">Em "Vai para", escolha <b>📦 Estoque</b> para os insumos da lavoura, ou a conta do Financeiro (manutenção, combustível, animais, benfeitorias…) para o resto — esses não entram no estoque. Com Manutenção você pode escolher a máquina; com Benfeitorias, a benfeitoria. O nome é o que fica no estoque; produtos iguais com nomes diferentes podem ser juntados escrevendo o mesmo nome.</p>
+    <div class="nl-prods">${usados.map(p=>`<div class="nl-prod" data-nlp="${e(p.k)}">
+      <div class="nl-pc"><small class="note">Na nota: ${e(p.desc)} · ${e(p.uCom)}${p.n>1?` · em ${p.n} notas`:""}${p.est?"":` · <b>${br(p.v)}</b>`}</small>
+        <div class="nl-dst">${window.finItDestHtml?.({cat:p.dst,maquinaId:p.maquinaId,benfId:p.benfId},{estoque:true})||`<label class="nl-est"><input type="checkbox" class="nl-pe" ${p.est?"checked":""}> Estoque</label>`}</div>
+        <div class="nl-pg"${p.est?"":" hidden"}><input class="nl-pn" list="dl-estoque" value="${e(p.nome)}" aria-label="Nome no estoque">
           <select class="nl-pu" aria-label="Unidade" ${prodEstoque(p.nome)?"disabled":""}>${["L","kg","sc","un"].map(u=>`<option ${u===(prodEstoque(p.nome)?.unidade||p.un)?"selected":""}>${u}</option>`).join("")}</select>
           <span class="nl-pq mono">${num(p.q)} ${e(prodEstoque(p.nome)?.unidade||p.un)}</span><span class="nl-pv mono">${br(p.v)}</span></div>
-        <small><span class="pill ${novo(p)?"prox":"ok"}">${novo(p)?"Produto novo":"Já no estoque"}</span>${p.gen?` <span class="note">${e(p.gen)}</span>`:""}${p.classe?` <span class="note">· ${e(p.classe)}</span>`:""}</small></div>
+        <small${p.est?"":" hidden"}><span class="pill ${novo(p)?"prox":"ok"}">${novo(p)?"Produto novo":"Já no estoque"}</span>${p.gen?` <span class="note">${e(p.gen)}</span>`:""}${p.classe?` <span class="note">· ${e(p.classe)}</span>`:""}</small></div>
     </div>`).join("")}</div>
     ${lote.notas.some(n=>n.grao)?`<p class="vg-exp"><b>Notas de grãos:</b> as de <b>venda</b> (fixação de preço) tiram as sacas do saldo da Lavoura em Grãos e entram no Financeiro como receita já recebida na conta da cooperativa, com os descontos da nota (Senar, Funrural, retenção de capital). Venda já lançada à mão nos Grãos (mesmo dia ±5, mesmas sacas) é completada, não repetida. As de <b>entrega no depósito</b> (remessa) não mexem em saldo nem dinheiro: só ficam guardadas.</p>`:""}
     <h3 class="sub-h">Financeiro</h3>
@@ -135,7 +137,11 @@ function render(){
   el.querySelectorAll("[data-nln]").forEach(c=>c.onchange=()=>{lote.notas[+c.dataset.nln].ok=c.checked; render()});
   el.querySelectorAll(".nl-nt").forEach(t=>t.onclick=()=>{const c=document.getElementById(t.dataset.for); if(c&&!c.disabled){c.checked=!c.checked; c.onchange()}});
   el.querySelectorAll(".nl-prod").forEach(box=>{const p=lote.prods.get(box.dataset.nlp);
-    box.querySelector(".nl-pe").onchange=ev=>{p.est=ev.target.checked; box.classList.toggle("off",!p.est)};
+    const pe=box.querySelector(".nl-pe"); if(pe) pe.onchange=ev=>{p.est=ev.target.checked; p.dst=p.est?"__est":"outras_d"};
+    const dd=box.querySelector(".nl-dst .i-cat");
+    if(dd){window.finItDestLiga?.(box.querySelector(".nl-dst"));
+      const le=()=>{const o=window.finItDestLer?.(box.querySelector(".nl-dst"))||{}; const era=p.est; p.dst=dd.value||"__est"; p.est=p.dst==="__est"; p.maquinaId=o.maquinaId||null; p.benfId=o.benfId||null; if(era!==p.est) render()};
+      box.querySelectorAll(".nl-dst select").forEach(x=>x.addEventListener("change",le))}
     box.querySelector(".nl-pn").onchange=ev=>{p.nome=ev.target.value.trim()||p.nome; const ex=prodEstoque(p.nome); if(ex){p.un=ex.unidade; p.gen=ex.generico||p.gen; p.classe=ex.classe||p.classe} render()};
     box.querySelector(".nl-pu").onchange=ev=>{p.un=ev.target.value; render()};
   });
@@ -174,7 +180,7 @@ async function lancar(){
     // XML de notas vindas de arquivo fica guardado (DANFE e "Refazer pela nota")
     for(const n of notas) if(n.d.arquivo&&n.fin.chave&&!n.grao) try{await db.collection("nfe").doc(n.fin.chave).set({xml:n.d.xml,numero:n.fin.numero,emit:n.fin.emit,data:n.fin.data,criadoEm:new Date().toISOString()})}catch{}
     // 2) Financeiro: contas a pagar de cada nota
-    let nf=0;
+    let nf=0, ns=0;
     // notas de grãos (venda / entrega no depósito)
     let ng=0, nr=0, nd=0;
     for(const n of notas.filter(n=>n.grao)){
@@ -185,10 +191,15 @@ async function lancar(){
     }
     if(fin){ for(const n of notas){ if(n.fin.retirada||n.grao) continue; // retirada do contrato: já paga; grãos: já feito acima
       const itens=n.itens.map(({k,it})=>{const p=lote.prods.get(k); return {nome:p.est?p.nome:it.descricao,classe:p.est?p.classe:classeDe(it.descricao),v:it.valorTotal}});
-      await window.finLote.lancarNota(n.fin,{pago,conta,itens}); st(`Financeiro: ${++nf} de ${notas.length} notas…`) }
+      // v132: destino de cada item (estoque = pela classe; o resto = a categoria escolhida, com máquina/benfeitoria)
+      const itensCat=n.itens.map(({k})=>{const p=lote.prods.get(k); if(p.est) return {cat:window.finClasseCat?.(p.classe,p.nome)||"insumos"};
+        const o={cat:p.dst}; if(p.dst==="manutencao"&&p.maquinaId) o.maquinaId=p.maquinaId; if(p.dst==="benfeitorias"&&p.benfId) o.benfId=p.benfId; return o});
+      const q=await window.finLote.lancarNota(n.fin,{pago,conta,itens,itensCat}); st(`Financeiro: ${++nf} de ${notas.length} notas…`);
+      const u=q&&window.finLote.ultimo?.();
+      if(u&&u.itens.some(i=>i.maquinaId||i.benfId)) try{const r=await window.finCriaServicos?.(u.itens,{data:n.fin.data,fornecedor:n.fin.emit,nf:n.fin.numero,chave:n.fin.chave,finId:u.finId,catConta:u.cat}); if(r) ns++}catch(err){console.error(err)} }
       if(pago) window.finLote.lembraConta(conta) }
     const el=$("#nl-tela .ct-corpo");
-    el.innerHTML=`<h2 class="nl-h">Pronto</h2><p class="toast">${notas.length} nota${notas.length===1?"":"s"} lançada${notas.length===1?"":"s"}: ${[porProd.size?`${porProd.size} produto${porProd.size===1?"":"s"} no estoque`:"",fin&&nf?`${nf} no Financeiro`:"",ng?`${ng} venda${ng===1?"":"s"} de grãos`:"",nr?`${nr} entrega${nr===1?"":"s"} no depósito guardada${nr===1?"":"s"}`:"",nd?`${nd} devoluç${nd===1?"ão":"ões"}`:""].filter(Boolean).join(" · ")}${notas.some(n=>n.fin.retirada&&!n.grao)?` (${notas.filter(n=>n.fin.retirada&&!n.grao).length} de retirada de contrato: só no estoque)`:""}.</p>
+    el.innerHTML=`<h2 class="nl-h">Pronto</h2><p class="toast">${notas.length} nota${notas.length===1?"":"s"} lançada${notas.length===1?"":"s"}: ${[porProd.size?`${porProd.size} produto${porProd.size===1?"":"s"} no estoque`:"",fin&&nf?`${nf} no Financeiro`:"",ns?`${ns} com manutenção/serviço registrado`:"",ng?`${ng} venda${ng===1?"":"s"} de grãos`:"",nr?`${nr} entrega${nr===1?"":"s"} no depósito guardada${nr===1?"":"s"}`:"",nd?`${nd} devoluç${nd===1?"ão":"ões"}`:""].filter(Boolean).join(" · ")}${notas.some(n=>n.fin.retirada&&!n.grao)?` (${notas.filter(n=>n.fin.retirada&&!n.grao).length} de retirada de contrato: só no estoque)`:""}.</p>
       <div class="row"><button type="button" class="btn" id="nl-fim">Voltar às notas</button></div>`;
     $("#nl-volta").disabled=false; $("#nl-fim").onclick=fechar;
   }catch(err){

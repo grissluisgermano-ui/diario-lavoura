@@ -1629,19 +1629,26 @@ function renderCtrRet(sy){
 window.finImportarXml=f=>importarXml(f);
 window.finColecoes=()=>({fin_contas:fnContas,fin_lanc:fnLanc});
 /* usado pelo "Lançar o mês" das notas antigas (lote-notas.js): conta a pagar por parcela, já paga no vencimento se pedir */
+const lancarNota={};
 window.finLote={
+  ultimo:()=>lancarNota.ultimo,
   contas:()=>fnContas, contaPadrao, lembraConta,
   jaLancada:fin=>!!jaLancada(fin.chave,fin.numero,fin.emit),
-  async lancarNota(fin,{pago,conta,itens}){
+  async lancarNota(fin,{pago,conta,itens,itensCat}){
+    lancarNota.ultimo=null;
     if(!db||!fin||jaLancada(fin.chave,fin.numero,fin.emit)) return 0;
-    const cat=itens?.length?catDosItens(itens.map(i=>({classe:i.classe,desc:i.nome,valor:i.v}))):fin.categoria;
+    let cat=itens?.length?catDosItens(itens.map(i=>({classe:i.classe,desc:i.nome,valor:i.v}))):fin.categoria;
+    if(itensCat&&itensCat.length===(fin.itens||[]).length){ // v132: cada item com o seu destino (estoque → pela classe; peça → manutenção…)
+      fin={...fin,itens:fin.itens.map((x,i)=>({...x,...(itensCat[i]||{})}))};
+      const t={}; for(const i of fin.itens){const c=i.cat||cat; t[c]=(t[c]||0)+(Number(i.valor)||0)} cat=Object.entries(t).sort((a,b)=>b[1]-a[1])[0]?.[0]||cat;
+      fin.itens=fin.itens.map(({cat:c,...i})=>c&&c!==cat?{...i,cat:c}:i);}
     const parcs=parcelasDaNota(fin), grupo=parcs.length>1?rid():null, agora=new Date().toISOString();
     for(let i=0;i<parcs.length;i++){
       const b={natureza:"pagar",descricao:`Compra de ${catNome(cat).toLowerCase()} — NF ${fin.numero}`,pessoa:fin.emit,categoria:cat,forma:formaNota(fin),competencia:fin.data,
         vencimento:parcs[i].venc,valor:parcs[i].valor,status:pago&&parcs[i].venc<=hoje()?"pago":"aberto",nf:fin.numero,titular:fin.dest||"",chave:fin.chave,itens:fin.itens,obs:"",contrato:fin.contrato||"",criadoEm:agora};
       if(b.status==="pago"){b.pagoEm=parcs[i].venc; b.contaId=conta}
       if(grupo){b.grupo=grupo; b.parcela=`${i+1}/${parcs.length}`}
-      await db.collection("fin_lanc").add(b);
+      const rf=await db.collection("fin_lanc").add(b); if(!lancarNota.ultimo) lancarNota.ultimo={finId:grupo||rf?.id||null,cat,itens:fin.itens};
     }
     return parcs.length;
   }

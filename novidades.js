@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:132,data:"07/12/2026",titulo:"Vários XML: cada produto escolhe para onde vai",tags:["notas","xml","estoque","manutenção","máquina","financeiro","categoria"],
+   texto:"Ao lançar vários XML de uma vez (ou \"Lançar o mês\" das notas antigas), cada produto agora tem \"Vai para\" em vez da caixinha \"Estoque\":\n- 📦 Estoque, para os insumos da lavoura;\n- ou uma conta do Financeiro: manutenção de máquina, combustível, animais, benfeitorias, despesas diversas…\n\nCom Manutenção dá para escolher a máquina, e com Benfeitorias a benfeitoria: a manutenção ou o serviço já fica registrado no cartão dela. O app já sugere o destino (peças → manutenção, diesel → combustível).",
+   onde:[{view:"estoque",l:"Estoque → Entrada → Escolher XML (vários arquivos)"}]},
   {v:131,data:"07/12/2026",titulo:"Quem pagou cada conta",tags:["financeiro","pago por","lançado por","quem","notas"],
    texto:"Cada conta paga agora guarda quem deu a baixa. Aparece em letra pequena, embaixo do cartão da conta: \"Lançado por … · pago por …\".\n\nNo Relatório de notas, o detalhe da nota também mostra quem lançou e quem pagou. A planilha do Financeiro ganhou a coluna \"Pago/recebido por\".\n\nPagamentos feitos antes desta versão não têm essa informação.",
    onde:[{view:"fin_contas",l:"Financeiro → Contas (cartão da conta)"}]},
