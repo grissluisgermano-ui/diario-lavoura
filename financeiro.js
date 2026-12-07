@@ -1653,7 +1653,7 @@ window.finPlanilha=function(add,dt){
     "Valor (R$)":Number(l.valor)||0,"Situação":l.status==="pago"?(l.quitPontos?(ptsAgendado(l)?"Pontos agendados":"Pago com pontos"):l.quitGraos?"Quitada em grãos":l.natureza==="receber"?"Recebido":"Pago"):(l.vencimento<hoje()?"Vencida":"Em aberto"),
     "Pago/recebido em":dt(l.pagoEm),"Valor pago (R$)":l.status==="pago"?vp(l):"","Conta":l.natureza==="transf"?`${nomeConta(l.contaId)} → ${nomeConta(l.contaDestino)}`:nomeConta(l.contaId),
     "Grãos (sc)":l.quitGraos?`${l.quitGraos.sacas} sc ${l.quitGraos.cultura}`:"","Pago com pontos (R$)":l.quitPontos?Number(l.quitPontos.valor)||0:"","Programa de pontos":l.quitPontos?.programa||"","Pontos de quem":l.quitPontos?.dono||"","NF":l.nf||"","Em nome de":l.titular||"","Contrato / pedido":ctrTxt(l.contrato),"Safra":l.natureza==="transf"?"":safraLab(safraLanc(l)),"Cultura":l.cultura||"","Talhões":(l.talhoes||[]).join(", "),"Agrupadores (Aegro)":l.tags||"",
-    "Juros (R$)":l.categoria==="financ"?jurosDe(l):"","Itens":(l.itens||[]).map(i=>`${itTxt(i)}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Observação":l.obs||"","Lançado por":quem(l.criadoPor)})));
+    "Juros (R$)":l.categoria==="financ"?jurosDe(l):"","Itens":(l.itens||[]).map(i=>`${itTxt(i)}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Observação":l.obs||"","Lançado por":quem(l.criadoPor),"Pago/recebido por":l.status==="pago"?quem(l.pagoPor):""})));
   const s=saldos();
   add("Contas bancárias",fnContas.map(c=>({"Conta":c.nome,"Tipo":FN_TIPOS[c.tipo]||c.tipo,"Saldo inicial (R$)":Number(c.saldoInicial)||0,"Data do saldo inicial":dt(c.dataInicial),"Saldo atual (R$)":+(s[c.id]||0).toFixed(2)})));
 };

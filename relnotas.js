@@ -131,7 +131,12 @@ function ligaDifs(){ if(difsLig||typeof db==="undefined"||!db) return; difsLig=t
   try{db.collection("config").doc("notas").onSnapshot(sn=>{difs=new Set((sn.exists&&sn.data()?.diferentes)||[]); try{window.rnRender?.()}catch{}})}catch{difsLig=false}}
 /* qual das duas fica: a que tem mais dados (XML/chave, estoque, fornecedor) */
 const nota_pontos=n=>(n.xml?8:0)+(n.chave?4:0)+(n.est?2:0)+(n.emit&&n.emit!=="Fornecedor não informado"?1:0);
-const descNota=n=>`NF ${n.numero} · ${n.emit} · ${br(n.valor)}${n.xml?" · pelo XML":n.chave?" · com chave":" · lançada à mão"}${n.parcs.length?" · "+n.parcs.map(l=>l.status==="pago"?`paga em ${dt(l.pagoEm||l.vencimento)}`:`vence ${dt(l.vencimento)}`).join(", "):""}${n.est?" · no estoque":""}`;
+/* v131: quem lançou / pagou (discreto) */
+function quemNota(n,min){const q=id=>id&&window.quemNome?window.quemNome(id):"";
+  const lan=[...new Set([...n.parcs.map(l=>q(l.criadoPor)),...n.ents.map(t=>q(t.x?.criadoPor))].filter(Boolean))];
+  const pag=[...new Set(n.parcs.filter(l=>l.status==="pago").map(l=>q(l.pagoPor)).filter(Boolean))];
+  return [lan.length?(min?"lançada":"Lançada")+" por "+lan.join(" e "):"",pag.length?"paga por "+pag.join(" e "):""].filter(Boolean).join(" · ")}
+const descNota=n=>`NF ${n.numero} · ${n.emit} · ${br(n.valor)}${n.xml?" · pelo XML":n.chave?" · com chave":" · sem XML"}${n.parcs.length?" · "+n.parcs.map(l=>l.status==="pago"?`paga em ${dt(l.pagoEm||l.vencimento)}`:`vence ${dt(l.vencimento)}`).join(", "):""}${n.est?" · no estoque":""}${quemNota(n)?" · "+quemNota(n,1):""}`;
 const SIT1={lancada:"lançada",falta:"recebida, falta lançar",ignorada:"ignorada",cancelada:"cancelada"}, SITN={lancada:"lançadas",falta:"recebidas, falta lançar",ignorada:"ignoradas",cancelada:"canceladas"};
 const SIT={lancada:"Lançada",falta:"Recebida, falta lançar",ignorada:"Ignorada",cancelada:"Cancelada"};
 const pagTxt=n=>n.pag==="pago"?(n.venda?"Recebida":"Paga"):n.pag==="aberto"?`Em aberto${n.venceEm?" · vence "+dt(n.venceEm):""}`:n.pag==="parcial"?`Parcial · falta ${br(n.aberto)}`:"";
@@ -197,6 +202,7 @@ function linha(n){
       ${n.contrato?`<div><span>Contrato</span><b>${e(n.contrato)}</b></div>`:""}
       ${n.est&&n.fin&&n.total&&Math.abs(n.vEst-n.total)>1&&n.vEst>0?`<div><span>Valor no estoque</span><b>${br(n.vEst)}</b></div>`:""}
       ${n.chave?`<div><span>Chave</span><b class="mono rn-ch">${e(n.chave)}</b></div>`:""}
+      ${quemNota(n)?`<div class="quem rn-quem">${e(quemNota(n))}</div>`:""}
       <div class="rn-anx"><span>Foto ou PDF da nota</span>
         ${n.anexos.length?`<div class="rn-anx-l">${n.anexos.map(a=>`<span class="rn-anx-it">${window.anxLinks?.([a])||""}<button type="button" class="rn-anx-rm" data-rnanxrm="${e(chaveN(n))}" data-id="${e(a.id)}" aria-label="Tirar este anexo">×</button></span>`).join("")}</div>`:""}
         <label class="btn ghost fn-mini rn-anx-add">📎 ${n.anexos.length?"Anexar outro":"Anexar foto ou PDF da nota"}<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden data-rnanx="${e(chaveN(n))}"></label>

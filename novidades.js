@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:131,data:"07/12/2026",titulo:"Quem pagou cada conta",tags:["financeiro","pago por","lançado por","quem","notas"],
+   texto:"Cada conta paga agora guarda quem deu a baixa. Aparece em letra pequena, embaixo do cartão da conta: \"Lançado por … · pago por …\".\n\nNo Relatório de notas, o detalhe da nota também mostra quem lançou e quem pagou. A planilha do Financeiro ganhou a coluna \"Pago/recebido por\".\n\nPagamentos feitos antes desta versão não têm essa informação.",
+   onde:[{view:"fin_contas",l:"Financeiro → Contas (cartão da conta)"}]},
   {v:130,data:"04/12/2026",titulo:"Nota lançada duas vezes com fornecedor diferente",tags:["notas","nota","repetida","dobro","duplicada","financeiro"],
    texto:"O Relatório de notas agora acha também a nota lançada duas vezes quando uma ficou sem fornecedor ou com outro nome (ex.: uma lançada à mão e a outra pelo XML): mesmo número de NF e mesmo valor.\n\nElas aparecem com o selo \"⚠️ Pode ser a mesma nota\" e uma caixa com as duas lado a lado:\n- \"Ficar com esta e apagar a outra\" (2 toques): a foto/PDF da outra passa para a que fica, e o que sair vai para a Lixeira (30 dias);\n- \"São notas diferentes\": não avisa mais sobre esse par.\n\nE para não acontecer de novo: ao importar o XML ou lançar uma conta com o mesmo número de NF e o mesmo valor, o app avisa antes.",
    onde:[{view:"estoque",sel:"#rn-rel",l:"Estoque → Notas fiscais → Relatório de notas"}]},

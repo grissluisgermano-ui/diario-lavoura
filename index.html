@@ -4512,21 +4512,30 @@ let userCap=null, meuId=null, nomes={};
 const quem=id=>id?(nomes[id]||"…"):"";
 const fmtDH=iso=>{try{return new Date(iso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).replace(",","")}catch{return ""}};
 function assinatura(x){
-  if(!x||(!x.criadoPor&&!x.editadoPor)) return "";
+  if(!x||(!x.criadoPor&&!x.editadoPor&&!x.pagoPor)) return "";
   const p=[];
   if(x.criadoPor) p.push(`Lançado por <b>${esc(quem(x.criadoPor))}</b>`);
   if(x.editadoPor) p.push(`editado por <b>${esc(quem(x.editadoPor))}</b>${x.editadoEm?" em "+esc(fmtDH(x.editadoEm)):""}`);
+  if(x.pagoPor&&x.status==="pago") p.push(`${x.natureza==="receber"?"recebido":"pago"} por <b>${esc(quem(x.pagoPor))}</b>`);
   return `<div class="quem">${p.join(" · ")}</div>`;
 }
 async function resolveNomes(){
   if(!userCap) return;
-  const ids=[...new Set([registros,notas,manut,diesel,bfServ,graos,window.finColecoes?.().fin_lanc||[]].flat().flatMap(x=>[x.criadoPor,x.editadoPor]).filter(Boolean))];
+  const ids=[...new Set([registros,notas,manut,diesel,bfServ,graos,window.finColecoes?.().fin_lanc||[]].flat().flatMap(x=>[x.criadoPor,x.editadoPor,x.pagoPor]).filter(Boolean))];
   const falta=ids.filter(i=>!(i in nomes)); if(!falta.length) return;
   const ps=await userCap.profiles(falta);
   for(const i of falta){const p=ps[i]; nomes[i]=p?.name||(p?.isMe?"você":"Alguém")}
   renderLista(); renderNotas(); renderMaquinas(); renderDiesel(); renderBenf(); renderGraos(); renderChuvas(); renderProgramacao(); window.finAgenda?.();
 }
 const agendaNomes=()=>{clearTimeout(agendaNomes.t);agendaNomes.t=setTimeout(resolveNomes,300)};
+/* v131: quem deu a baixa numa conta do Financeiro (pagoPor) — gravado sozinho quando a conta passa a "pago" */
+function pagoPorDe(r,d,prev){
+  if(!/^fin_lanc\//.test(r.path||"")||!meuId) return {};
+  if(d.status!=="pago") return {pagoPor:null};
+  if(prev&&prev.status==="pago") return {pagoPor:d.pagoPor??prev.pagoPor??null};
+  return {pagoPor:d.pagoPor||meuId};
+}
+window.quemNome=id=>quem(id);
 function envolveDb(raw){
   const agora=()=>new Date().toISOString();
   const ref=r=>({id:r.id,path:r.path,get:()=>r.get(),delete:()=>r.delete(),
@@ -4535,11 +4544,12 @@ function envolveDb(raw){
     set:async d=>{
       if(!meuId) return r.set(d);
       let prev=null; try{const s=await r.get(); if(s.exists) prev=s.data()}catch{}
-      return r.set(prev?{...d,criadoPor:d.criadoPor??prev.criadoPor??null,editadoPor:meuId,editadoEm:agora()}:{...d,criadoPor:d.criadoPor||meuId});
+      const pg=pagoPorDe(r,d,prev);
+      return r.set(prev?{...d,criadoPor:d.criadoPor??prev.criadoPor??null,editadoPor:meuId,editadoEm:agora(),...pg}:{...d,criadoPor:d.criadoPor||meuId,...pg});
     }});
   return {
     collection:p=>{const c=raw.collection(p);return {path:c.path,
-      add:d=>c.add(meuId?{...d,criadoPor:d.criadoPor||meuId}:d),
+      add:d=>c.add(meuId?{...d,criadoPor:d.criadoPor||meuId,...(p==="fin_lanc"&&d.status==="pago"?{pagoPor:d.pagoPor||meuId}:{})}:d),
       doc:id=>ref(c.doc(id)),
       onSnapshot:(n,e)=>c.onSnapshot(s=>{n(s);agendaNomes();agendaPainel();window.finAgenda?.()},e)}},
     doc:p=>ref(raw.doc(p))
