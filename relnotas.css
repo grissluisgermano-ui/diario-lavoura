@@ -61,3 +61,12 @@
 .rn-anx-rm{border:0;background:none;color:var(--muted);font-size:1.05rem;min-width:32px;min-height:32px;cursor:pointer}
 .rn-anx-rm.ok{color:var(--danger);font-size:.8rem;font-weight:600}
 .rn-anx-add{align-self:flex-start;text-transform:none;letter-spacing:0;font-size:.9rem}
+
+/* v132 corrigir categoria dos itens */
+.rn-cat{margin:.5rem 0;display:flex;flex-wrap:wrap;gap:.3rem .6rem;align-items:center}
+.rn-cat-ed{display:block;border:1px solid var(--line);border-radius:10px;padding:.6rem;background:var(--card,#fff)}
+.rn-cat-ed>b{display:block;margin-bottom:.4rem}
+.rn-cat-it{border-top:1px dashed var(--line);padding:.4rem 0}
+.rn-cat-it small{display:block;margin-bottom:.2rem}
+.rn-cat-ed .note{text-transform:none;letter-spacing:0;font-size:.8rem}
+.rn-cat-ed>b{text-align:left}

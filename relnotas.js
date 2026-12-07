@@ -131,6 +131,32 @@ function ligaDifs(){ if(difsLig||typeof db==="undefined"||!db) return; difsLig=t
   try{db.collection("config").doc("notas").onSnapshot(sn=>{difs=new Set((sn.exists&&sn.data()?.diferentes)||[]); try{window.rnRender?.()}catch{}})}catch{difsLig=false}}
 /* qual das duas fica: a que tem mais dados (XML/chave, estoque, fornecedor) */
 const nota_pontos=n=>(n.xml?8:0)+(n.chave?4:0)+(n.est?2:0)+(n.emit&&n.emit!=="Fornecedor não informado"?1:0);
+/* v132: corrigir para onde foi cada item de uma nota já lançada no Financeiro (todas as parcelas da nota) */
+const catEd=new Set();
+const itensDe=n=>(n.parcs.find(l=>(l.itens||[]).length)?.itens)||[];
+function catBloco(n){
+  if(!n.fin||n.grao||!n.parcs.some(l=>l.natureza==="pagar")) return "";
+  const its=itensDe(n), cn=k=>window.finCatNome?.(k)||k, c0=n.parcs[0].categoria;
+  const resumo=[...new Set((its.length?its.map(i=>i.cat||c0):[c0]))].map(cn).join(", ");
+  if(!catEd.has(chaveN(n))) return `<div class="rn-cat"><span class="note">No Financeiro como: <b>${e(resumo)}</b></span> <button type="button" class="link" data-rncat="${e(chaveN(n))}">✏️ Corrigir</button></div>`;
+  const linhas=(its.length?its:[{desc:n.parcs[0].descricao,valor:n.vFin}]).map((i,k)=>`<div class="rn-cat-it" data-k="${k}"><small>${e(window.itTxt?.(i)||i.desc||"")}${i.valor!=null?` · <b>${br(i.valor)}</b>`:""}</small>${window.finItDestHtml?.({...i,cat:i.cat||c0},{tira:true})||""}</div>`).join("");
+  return `<div class="rn-cat rn-cat-ed"><b>Para onde vai cada item no Financeiro</b>${linhas}
+    <div class="row"><button type="button" class="btn fn-mini" data-rncatok="${e(chaveN(n))}">Salvar</button><button type="button" class="link" data-rncatx="${e(chaveN(n))}">Cancelar</button></div>
+    <span class="note">Vale para ${n.parcs.length>1?`as ${n.parcs.length} parcelas`:"a conta"} desta nota. Com Manutenção/Benfeitorias e a máquina escolhida, a manutenção fica registrada no cartão dela.</span></div>`;
+}
+async function salvaCats(n,box){
+  const its=itensDe(n), c0=n.parcs[0].categoria, sel=[...box.querySelectorAll(".rn-cat-it")].map(r=>({...(window.finItDestLer?.(r)||{}),mexido:r.dataset.mexido==="1"}));
+  let novos=(its.length?its:[{desc:n.parcs[0].descricao,valor:n.vFin}]).map((i,k)=>{const {cat:_,maquinaId:_m,benfId:_b,...r}=i; const o=sel[k]||{}; if(!o.mexido) return {...r,cat:i.cat||c0,...(i.maquinaId?{maquinaId:i.maquinaId}:{}),...(i.benfId?{benfId:i.benfId}:{})}; return {...r,cat:o.cat||c0,...(o.maquinaId?{maquinaId:o.maquinaId}:{}),...(o.benfId?{benfId:o.benfId}:{})}});
+  const t={}; for(const i of novos) t[i.cat]=(t[i.cat]||0)+(Number(i.valor)||0); const cat=Object.entries(t).sort((a,b)=>b[1]-a[1])[0]?.[0]||c0;
+  novos=novos.map(({cat:c,...i})=>c!==cat?{...i,cat:c}:i);
+  const p=window.ponte, lote="rc"+Date.now().toString(36); if(p) p.lote=lote;
+  try{
+    for(const l of n.parcs){const {id,...d}=l; const desc=/^Compra de .+ — NF /.test(d.descricao||"")?`Compra de ${(window.finCatNome?.(cat)||cat).toLowerCase()} — NF ${d.nf||n.numero}`:d.descricao;
+      await db.collection("fin_lanc").doc(id).set({...d,categoria:cat,descricao:desc,...(its.length?{itens:novos}:{}),...(!its.length&&novos[0].maquinaId?{maquinaId:novos[0].maquinaId}:{}),...(!its.length&&novos[0].benfId?{benfId:novos[0].benfId}:{})})}
+    const l0=n.parcs[0];
+    await window.finCriaServicos?.(novos,{data:l0.competencia||n.data,fornecedor:l0.pessoa||n.emit,nf:l0.nf||n.numero,chave:l0.chave||"",finId:l0.grupo||l0.id,catConta:cat,desc:l0.descricao,total:n.vFin});
+  }finally{if(p&&p.lote===lote) p.lote=null}
+}
 /* v131: quem lançou / pagou (discreto) */
 function quemNota(n,min){const q=id=>id&&window.quemNome?window.quemNome(id):"";
   const lan=[...new Set([...n.parcs.map(l=>q(l.criadoPor)),...n.ents.map(t=>q(t.x?.criadoPor))].filter(Boolean))];
@@ -207,6 +233,7 @@ function linha(n){
         ${n.anexos.length?`<div class="rn-anx-l">${n.anexos.map(a=>`<span class="rn-anx-it">${window.anxLinks?.([a])||""}<button type="button" class="rn-anx-rm" data-rnanxrm="${e(chaveN(n))}" data-id="${e(a.id)}" aria-label="Tirar este anexo">×</button></span>`).join("")}</div>`:""}
         <label class="btn ghost fn-mini rn-anx-add">📎 ${n.anexos.length?"Anexar outro":"Anexar foto ou PDF da nota"}<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden data-rnanx="${e(chaveN(n))}"></label>
         <small class="note rn-anx-st" data-st="${e(chaveN(n))}" role="status"></small></div>
+      ${catBloco(n)}
       <div class="rn-acoes">${n.xml?`<button type="button" class="btn ghost fn-mini" data-danfe="${e(n.chave)}">DANFE</button>`:""}${n.parcs[0]?`<button type="button" class="btn ghost fn-mini" data-rnfin="${e(n.parcs[0].id)}">Abrir a conta</button>`:""}${n.prodIds[0]?`<button type="button" class="btn ghost fn-mini" data-rnes="${e(n.prodIds[0])}">Ver no estoque</button>`:""}${n.sit==="falta"||n.sit==="ignorada"?`<button type="button" class="btn fn-mini" data-rnv="lancar">Ir para as notas a lançar</button>`:""}</div>
     </div>`:"";
   return `<article class="rn-nota rn-s-${n.sit}">
@@ -288,6 +315,11 @@ function render(){
     const n=ls.find(x=>chaveN(x)===b.dataset.rnanxrm); if(!n) return;
     try{await gravaAnexos(n,n.anexos.filter(a=>a.id!==b.dataset.id)); render()}catch(err){console.error(err)}
   });
+  box.querySelectorAll("[data-rncat]").forEach(b=>b.onclick=()=>{catEd.add(b.dataset.rncat); render()});
+  box.querySelectorAll("[data-rncatx]").forEach(b=>b.onclick=()=>{catEd.delete(b.dataset.rncatx); render()});
+  box.querySelectorAll(".rn-cat-it").forEach(r=>{window.finItDestLiga?.(r,()=>""); r.addEventListener("change",()=>{r.dataset.mexido="1"})});
+  box.querySelectorAll("[data-rncatok]").forEach(b=>b.onclick=async()=>{const n=ls.find(x=>chaveN(x)===b.dataset.rncatok); if(!n) return;
+    b.disabled=true; try{await salvaCats(n,b.closest(".rn-cat-ed")); catEd.delete(chaveN(n)); window.ponte?.aviso?.(`NF ${n.numero}: categorias corrigidas.`,true); render()}catch(err){console.error(err); b.disabled=false; b.textContent="Não consegui. Tente de novo."}});
   box.querySelectorAll("[data-rnfin]").forEach(b=>b.onclick=()=>window.finEditar?.(b.dataset.rnfin));
   box.querySelectorAll("[data-rnes]").forEach(b=>b.onclick=()=>window.esAbrir?.(b.dataset.rnes));
   box.querySelector("#rn-xlsx").onclick=baixarXlsx;
