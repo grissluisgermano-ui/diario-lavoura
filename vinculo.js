@@ -126,13 +126,14 @@ function fecha(r){r.querySelector(".vq")?.remove()}
 
 /* Mini-formulário: produto novo (e=null) ou compra de um produto existente.
    ctx: {linha} na atividade ou {solto, regs} na conferência */
-function miniForm(e,nome,unidade,data,qtdObrig){
+function miniForm(e,nome,unidade,data,qtdObrig,solto){
+  let cl=""; try{cl=window.agrofitBusca?.(nome)?.classe||""}catch{} if(!cl&&!solto) cl=classeDe(tipo);
   const id="vq"+Math.random().toString(36).slice(2,7);
   return `<div class="vq" data-vq="${id}">
     <b class="vq-tit">${e?`Lançar compra de ${esc(e.comercial)}`:"Cadastrar produto no estoque"}</b>
     <div class="grid2">
       ${e?"":`<div class="field"><label for="${id}-n">Nome comercial</label><input id="${id}-n" class="vq-n" value="${esc(nome)}"></div>
-      <div class="field"><label for="${id}-c">Classe</label><select id="${id}-c" class="vq-c"><option value="">—</option>${CLASSES.map(c=>`<option${c===classeDe(tipo)?" selected":""}>${c}</option>`).join("")}</select></div>
+      <div class="field"><label for="${id}-c">Classe</label><select id="${id}-c" class="vq-c"><option value="">—</option>${CLASSES.map(c=>`<option${c===cl?" selected":""}>${c}</option>`).join("")}</select></div>
       <div class="field"><label for="${id}-u">Unidade do estoque</label><select id="${id}-u" class="vq-u">${[["L","Litro (L)"],["kg","Quilo (kg)"],["sc","Saco (sc)"],["un","Unidade (un)"]].map(([v,l])=>`<option value="${v}"${v===unidade?" selected":""}>${l}</option>`).join("")}</select></div>`}
       <div class="field"><label for="${id}-q">Quantidade comprada${qtdObrig?"":" (opcional)"}</label><input id="${id}-q" class="vq-q" inputmode="decimal" placeholder="0"></div>
       <div class="field"><label for="${id}-v">Valor total (R$, opcional)</label><input id="${id}-v" class="vq-v" inputmode="decimal" placeholder="0,00"></div>
@@ -261,6 +262,7 @@ function render(){
         <div><b>${esc(g.nome)}</b><small>em ${g.regs.size} atividade${g.regs.size>1?"s":""} · ${esc([...g.uns].join(", "))}</small></div>
         <div class="vc-acao"><select aria-label="Produto do estoque para ${esc(g.nome)}"><option value="">Escolha o produto do estoque…</option>${sg.map(({e})=>`<option value="${e.id}"${e.id===best?" selected":""}>${esc(e.comercial)}${e.generico?" · "+esc(e.generico):""}</option>`).join("")}<option value="__novo">+ Cadastrar como produto novo</option><option value="__ign">Não controlar no estoque</option></select>
           <button type="button" class="btn fn-mini vc-ok">Vincular</button></div>
+        <div class="vc-alt"><button type="button" class="link vc-novo">+ Cadastrar como produto novo</button><button type="button" class="link vc-ign">Não controlar no estoque</button></div>
       </div>`}).join("")}`:""}
     ${ng.length?`<h4 class="vc-h">Usados antes de ter compra lançada</h4>${ng.map(({e,n})=>`<div class="vc-it">
         <div><b>${esc(e.comercial)}</b><small>a partir de ${brDate(n.data)} faltou até ${num(n.falta)} ${e.unidade}</small>
@@ -289,8 +291,10 @@ function render(){
   box.querySelectorAll(".vc-it[data-k]").forEach(it=>{
     const g=ss.find(x=>x.k===it.dataset.k), sel=it.querySelector("select"), ok=it.querySelector(".vc-ok");
     const muda=()=>{ok.textContent=sel.value==="__novo"?"Cadastrar":sel.value==="__ign"?"Confirmar":"Vincular"; it.querySelector(".vq")?.remove();
-      if(sel.value==="__novo"){it.insertAdjacentHTML("beforeend",miniForm(null,g.nome,unDe([...g.uns][0]||""),primeiraData(g),false)); it.querySelector(".vq-ok").hidden=true; it.querySelector(".vq-x").onclick=()=>{sel.value="";muda()}}};
+      if(sel.value==="__novo"){it.insertAdjacentHTML("beforeend",miniForm(null,g.nome,unDe([...g.uns][0]||""),primeiraData(g),false,true)); it.querySelector(".vq-ok").hidden=true; it.querySelector(".vq-x").onclick=()=>{sel.value="";muda()}}};
     sel.onchange=muda; muda();
+    it.querySelector(".vc-novo").onclick=()=>{sel.value="__novo"; muda(); it.querySelector(".vq input")?.focus()};
+    it.querySelector(".vc-ign").onclick=()=>{sel.value="__ign"; muda(); ok.focus()};
     ok.onclick=async()=>{
       if(!sel.value){sel.focus();return}
       ok.disabled=true;

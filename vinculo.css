@@ -20,3 +20,5 @@
 .vc-it [data-vcdif]{margin-left:8px}
 .p-saldo .vq-troca{color:var(--ok,#2e7d32)}
 .p-saldo .vq-outro{color:inherit}
+
+.vc-alt{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:flex-end;font-size:.85rem;margin-top:2px}

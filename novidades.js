@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:134,data:"08/12/2026",titulo:"Conferir estoque: cadastrar como produto novo à vista",tags:["estoque","produto","cadastrar","vincular","conferir"],
+   texto:"Em Estoque → Conferir estoque, cada produto digitado que não está no estoque agora mostra, embaixo, os botões \"+ Cadastrar como produto novo\" e \"Não controlar no estoque\" (antes ficavam escondidos no fim da lista).\n\nNo cadastro, a classe vem preenchida pela lista do MAPA quando o nome é conhecido, em vez de \"Semente\".",
+   onde:[{view:"estoque",sel:"#vc-box",l:"Estoque → Conferir estoque"}]},
   {v:133,data:"08/12/2026",titulo:"Editar conta com vários itens voltou a funcionar",tags:["financeiro","editar","conta","nota","itens"],
    texto:"Contas com dois ou mais itens (por exemplo, uma nota com 5 produtos) não abriam ao tocar em \"Editar\". Agora abrem normalmente.",
    onde:[{view:"fin_contas",l:"Financeiro → Contas → Editar"}]},
