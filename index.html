@@ -268,6 +268,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .nf-dup{display:flex;flex-direction:column;gap:6px;background:#fbe3df;border:1px solid var(--danger);border-radius:8px;padding:12px;color:#5d1a12;margin-bottom:10px}
 .nf-dup b{font-size:1.02rem}
 .pe-form,.ent-ed{display:flex;flex-direction:column;gap:8px;background:var(--sunk);border-radius:10px;padding:10px 12px;margin:6px 0}
+.ee-mv{border-top:1px dashed var(--line);padding-top:6px}.ee-mv summary{cursor:pointer;font-size:.86rem;color:var(--muted)}.ee-mv[open] summary{margin-bottom:6px}
 .pe-conv{display:flex;flex-direction:column;gap:4px}
 .pe-conv[hidden]{display:none}
 .pe-junta{display:flex;flex-direction:column;gap:4px;border-top:1px dashed var(--line);padding-top:8px}
@@ -2430,8 +2431,36 @@ function entEditar(b,id,i){
     <div class="field"><label>Origem</label><input class="ee-o" value="${esc(x.origem||"")}"></div>
     <div class="field" style="grid-column:1/-1"><span class="lbl">Foto ou PDF da nota</span><div class="ee-anx"></div></div></div>
     ${window.ligInfoEntrada?.(e,x)||""}
-    <div class="row"><button type="button" class="btn fn-mini ee-ok">Salvar entrada</button><button type="button" class="link ee-x">Cancelar</button></div>`;
+    <div class="row"><button type="button" class="btn fn-mini ee-ok">Salvar entrada</button><button type="button" class="link ee-x">Cancelar</button></div>
+    ${(x.quantidade>0&&!x.saida&&!x.devolucao&&!x.colheitaId)?`<details class="ee-mv"><summary>Esta compra é de outro produto? Mover para outro produto</summary>
+      <p class="note">Use quando a entrada caiu no produto errado (ex.: "Nativo Plus" lançado dentro do "Nativo"). A entrada sai daqui e vai, com a nota, o valor e a ligação com o Financeiro, para o produto escolhido.</p>
+      <div class="grid2"><div class="field"><label>Mover para</label><select class="ee-mt"><option value="">Escolha…</option><option value="__novo">+ Produto novo (cadastrar)</option>${estoque.filter(t=>t.id!==e.id&&ehEmb(t)===ehEmb(e)).sort((a,b)=>String(a.comercial).localeCompare(String(b.comercial),"pt")).map(t=>`<option value="${t.id}">${esc(t.comercial)} (${esc(t.unidade)})</option>`).join("")}</select></div>
+      <div class="field ee-mnf" hidden><label>Nome do produto novo</label><input class="ee-mn" placeholder="Ex.: Nativo Plus" list="dl-prod"></div>
+      <div class="field ee-mff" hidden><label class="ee-mfl">Quantos … tem cada 1 ${esc(e.unidade)}</label><input class="ee-mf" inputmode="decimal" placeholder="Ex.: 20"></div></div>
+      <div class="row"><button type="button" class="btn ghost fn-mini ee-mok">Mover a entrada</button><span class="note ee-mst" role="status"></span></div></details>`:""}`;
   row.after(f);
+  const mt=f.querySelector(".ee-mt");
+  if(mt){const vis=()=>{const t=estoque.find(y=>y.id===mt.value); f.querySelector(".ee-mnf").hidden=mt.value!=="__novo";
+      const dif=!!(t&&t.unidade!==e.unidade&&!ehEmb(e)); f.querySelector(".ee-mff").hidden=!dif; if(dif) f.querySelector(".ee-mfl").textContent=`Quantos ${t.unidade} tem cada 1 ${e.unidade} desta compra`;
+      const ok=f.querySelector(".ee-mok"); delete ok.dataset.ok; ok.textContent="Mover a entrada"};
+    mt.onchange=vis;
+    f.querySelector(".ee-mok").onclick=async ev=>{const b=ev.currentTarget, st=f.querySelector(".ee-mst"); st.textContent="";
+      if(!mt.value){mt.focus();return}
+      let t=estoque.find(y=>y.id===mt.value), nome="";
+      if(mt.value==="__novo"){nome=f.querySelector(".ee-mn").value.trim(); if(!nome){f.querySelector(".ee-mn").focus();st.textContent="Escreva o nome do produto.";return}
+        const ja=prodEstoque(nome); if(ja&&ja.id!==e.id) t=ja; else if(ja){st.textContent="Esse é o nome deste mesmo produto.";return}}
+      let fat=1; if(t&&t.unidade!==e.unidade&&!ehEmb(e)){fat=parseNum(f.querySelector(".ee-mf").value); if(!(fat>0)){f.querySelector(".ee-mf").focus();st.textContent="Informe o fator da unidade.";return}}
+      if(!b.dataset.ok){b.dataset.ok="1"; b.textContent=`Confirmar: mover para ${t?t.comercial:nome}`; return}
+      b.disabled=true;
+      const nova={...x,quantidade:Math.round(x.quantidade*fat*1e6)/1e6,movidaDe:e.comercial,...(fat!==1?{qtdOriginal:x.quantidade,unOriginal:e.unidade}:{})};
+      const {id:_,...doc}=e; doc.entradas=e.entradas.filter((_,k)=>k!==i);
+      try{
+        if(t){const {id:tid,...td}=t; td.entradas=[...(t.entradas||[]),nova]; await db.collection("estoque").doc(tid).set(td)}
+        else await db.collection("estoque").add({comercial:nome,generico:"",classe:e.classe||"",unidade:e.unidade,entradas:[nova],criadoEm:new Date().toISOString()});
+        await db.collection("estoque").doc(id).set(doc);
+        window.ponte?.aviso?.(`Entrada movida para ${t?t.comercial:nome}.`,true);
+      }catch(err){console.error(err); b.disabled=false; st.textContent="Não consegui mover. Tente de novo."}
+    }}
   const w=anxCampo(f.querySelector(".ee-anx")); w.set(x.anexos);
   f.querySelector(".ee-x").onclick=()=>f.remove();
   const et=f.querySelector(".ee-et"); if(et) et.onchange=()=>{f.querySelector(".ee-scf").hidden=et.value==="kg"; f.querySelector(".ee-q-l").textContent=et.value==="kg"?"Quantidade (kg)":`Quantidade de ${et.value==="bag"?"bags":"sacos"}`};

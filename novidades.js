@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:135,data:"08/12/2026",titulo:"Mover uma compra para o produto certo",tags:["estoque","entrada","mover","produto errado","nota"],
+   texto:"Quando uma compra entrou no produto errado do estoque (ex.: \"Nativo Plus\" lançado dentro do \"Nativo\"), abra o produto, toque em \"Editar\" na entrada e use \"Esta compra é de outro produto? Mover para outro produto\".\n\nDá para escolher um produto que já existe ou cadastrar um novo com o nome certo. A entrada vai junto com a nota, o valor e a ligação com o Financeiro.",
+   onde:[{view:"estoque",l:"Estoque → abrir o produto → Entradas → Editar"}]},
   {v:134,data:"08/12/2026",titulo:"Conferir estoque: cadastrar como produto novo à vista",tags:["estoque","produto","cadastrar","vincular","conferir"],
    texto:"Em Estoque → Conferir estoque, cada produto digitado que não está no estoque agora mostra, embaixo, os botões \"+ Cadastrar como produto novo\" e \"Não controlar no estoque\" (antes ficavam escondidos no fim da lista).\n\nNo cadastro, a classe vem preenchida pela lista do MAPA quando o nome é conhecido, em vez de \"Semente\".",
    onde:[{view:"estoque",sel:"#vc-box",l:"Estoque → Conferir estoque"}]},
