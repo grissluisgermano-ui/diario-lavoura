@@ -590,7 +590,7 @@ function itensRender(list){
     t.addEventListener("input",()=>{const a=parseNum(q.value), v=parseNum(t.value); if(a>0&&v>=0) vu.value=f2(v/a); totalSt(); autoParc()});
   });
   $("#fn-itens").querySelectorAll(".rm").forEach(b=>b.onclick=()=>{b.closest(".fn-item2").remove(); totalSt(); autoParc()});
-  $("#fn-itens").querySelectorAll(".fn-item2").forEach(itDestLiga);
+  $("#fn-itens").querySelectorAll(".fn-item2").forEach(r=>itDestLiga(r));
 }
 /* Para onde vai cada item: categoria própria (ex.: mata-bicheira → Animais; peça → Manutenção) e a máquina ou benfeitoria */
 function itDestHtml(i,{estoque,tira}={}){
@@ -603,7 +603,7 @@ function itDestHtml(i,{estoque,tira}={}){
 }
 function itDestLiga(r,catConta){
   const c=r.querySelector(".i-cat"); if(!c) return;
-  const vis=()=>{const k=c.value||(catConta?catConta():$("#fn-cat")?.value)||""; r.querySelector(".i-maq-l").hidden=k!=="manutencao"||!MAQS().length; r.querySelector(".i-bf-l").hidden=k!=="benfeitorias"||!BFS().length};
+  const vis=()=>{const k=c.value||(typeof catConta==="function"?catConta():$("#fn-cat")?.value)||""; r.querySelector(".i-maq-l").hidden=k!=="manutencao"||!MAQS().length; r.querySelector(".i-bf-l").hidden=k!=="benfeitorias"||!BFS().length};
   c.addEventListener("change",vis); r._vis=vis; vis();
 }
 window.finItDestHtml=itDestHtml; window.finItDestLiga=itDestLiga;

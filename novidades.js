@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:133,data:"08/12/2026",titulo:"Editar conta com vários itens voltou a funcionar",tags:["financeiro","editar","conta","nota","itens"],
+   texto:"Contas com dois ou mais itens (por exemplo, uma nota com 5 produtos) não abriam ao tocar em \"Editar\". Agora abrem normalmente.",
+   onde:[{view:"fin_contas",l:"Financeiro → Contas → Editar"}]},
   {v:132,data:"07/12/2026",titulo:"Vários XML: cada produto escolhe para onde vai",tags:["notas","xml","estoque","manutenção","máquina","financeiro","categoria"],
    texto:"Ao lançar vários XML de uma vez (ou \"Lançar o mês\" das notas antigas), cada produto agora tem \"Vai para\" em vez da caixinha \"Estoque\":\n- 📦 Estoque, para os insumos da lavoura;\n- ou uma conta do Financeiro: manutenção de máquina, combustível, animais, benfeitorias, despesas diversas…\n\nCom Manutenção dá para escolher a máquina, e com Benfeitorias a benfeitoria: a manutenção ou o serviço já fica registrado no cartão dela. O app já sugere o destino (peças → manutenção, diesel → combustível).\n\nNotas já lançadas: no Relatório de notas, abra a nota e toque em \"✏️ Corrigir\" (ao lado de \"No Financeiro como\") para mudar a categoria de cada item. Vale para todas as parcelas da nota, e com Manutenção + máquina a manutenção fica registrada no cartão dela.",
    onde:[{view:"estoque",l:"Estoque → Entrada → Escolher XML (vários arquivos)"},{view:"estoque",sel:"#rn-rel",l:"Estoque → Notas fiscais → Relatório de notas → abrir a nota → ✏️ Corrigir"}]},
