@@ -43,7 +43,7 @@
 :root{
   --bg:#EFF2EA; --surface:#FFFFFF; --sunk:#E4E9DF; --ink:#1C2419; --muted:#5C6758; --line:#D3DACC;
   --accent:#2F6B3A; --accent-ink:#FFFFFF; --danger:#B03A2B; --ok:#2E7D32; --hd-bg:#2F6B3A; --hd-ink:#FFFFFF; --tab-on:#2F6B3A; --tab-on-ink:#FFFFFF;
-  --t-plantio:#3B7D3A; --t-chuva:#2B6CA3; --t-aplicacao:#A86D12; --t-adubacao:#7A5230; --t-colheita:#8C7500; --t-ocorrencia:#B03A2B; --t-mecanizacao:#6A4C93; --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --t-maquina:#4E6476; --t-diesel:#2E7D74; --t-benf:#8A5A44;
+  --t-plantio:#3B7D3A; --t-chuva:#2B6CA3; --t-aplicacao:#A86D12; --t-adubacao:#7A5230; --t-colheita:#8C7500; --t-ocorrencia:#B03A2B; --t-mecanizacao:#6A4C93; --t-visita:#0E7C86; --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --t-maquina:#4E6476; --t-diesel:#2E7D74; --t-benf:#8A5A44;
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -52,12 +52,12 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#131712; --surface:#1B2019; --sunk:#232922; --ink:#E5E9DF; --muted:#9CA696; --line:#2F362D;
   --accent:#86C27F; --accent-ink:#10200F; --danger:#E5826F; --ok:#6FBF73; --hd-bg:#1F3A22; --hd-ink:#E5F2E0; --tab-on:#86C27F; --tab-on-ink:#10200F;
-  --t-plantio:#86C27F; --t-chuva:#7DB3E3; --t-aplicacao:#E1AA52; --t-adubacao:#C89A72; --t-colheita:#D9C24F; --t-ocorrencia:#E5826F; --t-mecanizacao:#B79BDB; --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --t-maquina:#9DB4C8; --t-diesel:#6CC3B7; --t-benf:#D29C80;
+  --t-plantio:#86C27F; --t-chuva:#7DB3E3; --t-aplicacao:#E1AA52; --t-adubacao:#C89A72; --t-colheita:#D9C24F; --t-ocorrencia:#E5826F; --t-mecanizacao:#B79BDB; --t-visita:#5CC6CF; --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --t-maquina:#9DB4C8; --t-diesel:#6CC3B7; --t-benf:#D29C80;
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#131712; --surface:#1B2019; --sunk:#232922; --ink:#E5E9DF; --muted:#9CA696; --line:#2F362D;
   --accent:#86C27F; --accent-ink:#10200F; --danger:#E5826F; --ok:#6FBF73; --hd-bg:#1F3A22; --hd-ink:#E5F2E0; --tab-on:#86C27F; --tab-on-ink:#10200F;
-  --t-plantio:#86C27F; --t-chuva:#7DB3E3; --t-aplicacao:#E1AA52; --t-adubacao:#C89A72; --t-colheita:#D9C24F; --t-ocorrencia:#E5826F; --t-mecanizacao:#B79BDB; --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --t-maquina:#9DB4C8; --t-diesel:#6CC3B7; --t-benf:#D29C80;
+  --t-plantio:#86C27F; --t-chuva:#7DB3E3; --t-aplicacao:#E1AA52; --t-adubacao:#C89A72; --t-colheita:#D9C24F; --t-ocorrencia:#E5826F; --t-mecanizacao:#B79BDB; --t-visita:#5CC6CF; --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --t-maquina:#9DB4C8; --t-diesel:#6CC3B7; --t-benf:#D29C80;
   color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
@@ -795,6 +795,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
         <span class="note" id="foto-status"></span>
       </div>
     </div>
+    <div class="field" id="anx-box"><span class="lbl">Vídeos, áudios e PDF <small class="note">(opcional — o que o técnico mandou, gravações, laudos)</small></span><div id="f-anx"></div></div>
     <div class="row">
       <button class="btn" id="salvar" type="submit">Salvar registro</button>
       <span class="toast" id="toast" role="status"></span>
@@ -1430,7 +1431,8 @@ const TIPOS={
   adubacao:{label:"Adubação",campos:["cultura"],prods:"kg/ha"},
   mecanizacao:{label:"Mecanização do solo",campos:["implemento","maquina","profundidade","local"]},
   colheita:{label:"Colheita",campos:["cultura"],roms:true},
-  ocorrencia:{label:"Ocorrência",campos:["categoria"]}
+  visita:{label:"Visita técnica",campos:["tecnico","cultura","estadio","recomendacao"]},
+  ocorrencia:{label:"Ocorrência",campos:["categoria","aplicRef"]}
 };
 const CAMPOS={
   cultura:{label:"Cultura",type:"list",opts:["Soja","Milho","Feijão","Trigo","Aveia","Cevada","Pastagem"]},
@@ -1451,7 +1453,11 @@ const CAMPOS={
   dose:{label:"Dose",type:"text",ph:"Ex.: 0,4 L/ha"},
   alvo:{label:"Alvo",type:"text",ph:"Ex.: ferrugem, percevejo"},
   produtividade:{label:"Produtividade (sc/ha)",type:"number",step:"0.1"},
-  categoria:{label:"Categoria",type:"select",opts:["Praga","Doença","Clima (granizo, geada, vento)","Máquina","Outro"]}
+  categoria:{label:"Categoria",type:"select",opts:["Praga","Doença","Fitotoxicidade","Daninha","Emergência / estande","Clima (granizo, geada, vento)","Máquina","Outro"]},
+  aplicRef:{label:"Causada pela aplicação (opcional)",type:"aplic"},
+  tecnico:{label:"Técnico / agrônomo",type:"tec",ph:"Nome de quem fez a visita"},
+  estadio:{label:"Estádio da cultura (opcional)",type:"text",ph:"Ex.: VE, V3, R1, R5.3"},
+  recomendacao:{label:"Recomendações",type:"area",ph:"O que o técnico recomendou: produto, dose, quando aplicar…"}
 };
 const UNIDADES=["L/ha","mL/ha","kg/ha","g/ha","t/ha","% v/v","sem/m","sem/ha","mil sem/ha","sc/ha","un/ha"];
 /* Plantadeiras (config/propriedade.plantadeiras pode trocar). Verão: soja, milho, feijão em sementes por metro; inverno: kg/ha. */
@@ -1490,6 +1496,9 @@ window.folgaEst=folgaEst; window.faltaEst=faltaEst;
 const numP=n=>Math.abs(n)<ZERO_EST?"0":Number(n).toLocaleString("pt-BR",{maximumFractionDigits:4}); // saldo do estoque: mostra os mL/g que sobram
 const brDate=iso=>{const[y,m,d]=iso.split("-");return `${d}/${m}/${y}`};
 const todayISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const addDias=(iso,n)=>{const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10)};
+/* v137: vídeos, áudios e PDF do lançamento (registros.anexos) */
+const regAnx=typeof anxCampo==="function"&&document.getElementById("f-anx")?anxCampo(document.getElementById("f-anx"),{rotulo:"Anexar vídeo, áudio ou PDF",accept:"video/*,audio/*,application/pdf,.pdf,.mov,.mp4,.m4a,.mp3,.ogg,.opus,.wav,.aac"}):null;
 
 let db=null, col=null, registros=[], tipo="plantio", talhoesSel=new Set(), editing=null;
 
@@ -2732,6 +2741,8 @@ function atualizaAreas(){
   try{notaDivisao()}catch(e){console.error(e)}
 }
 const areaTotal=r=>(r.talhoes||[]).reduce((s,n)=>s+(Number(r.areas?.[n])||haDe(n)),0);
+// algo já digitado no Lançar? (não redesenhar os campos por cima quando a configuração da propriedade muda)
+const formTemDados=()=>!!(editing||$("#f-desc")?.value||[...document.querySelectorAll("#campos input,#campos textarea,#campos select,#prods input")].some(i=>i.value)||document.querySelector("#campos .multi [aria-pressed=true]"));
 function renderCampos(vals){
   $("#talhoes-box").hidden=tipo==="chuva"; $("#f-fim-box").hidden=tipo==="chuva"; fimNota();
   if(talhoesSel.size&&tipo!=="chuva") renderAreas();
@@ -2746,10 +2757,16 @@ function renderCampos(vals){
     else if(f.type==="maq") input=`<select id="${id}"><option value="">—</option>${maquinas.map(m=>`<option value="${m.id}" ${m.id===vals[c]?"selected":""}>${esc(m.nome)}</option>`).join("")}</select>`;
     else if(f.type==="multi") return `<div class="field" style="grid-column:1/-1"><span class="lbl">${f.label}</span><div class="chips multi" id="${id}">${f.opts.map(o=>`<button type="button" class="chip" aria-pressed="${(vals[c]||[]).includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`;
     else if(f.type==="list") input=`<input id="${id}" list="dl-${c}" value="${v}"><datalist id="dl-${c}">${f.opts.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
+    else if(f.type==="tec") input=`<input id="${id}" list="dl-${c}" value="${v}" placeholder="${esc(f.ph||"")}"><datalist id="dl-${c}">${[...new Set(registros.filter(r=>r.tipo==="visita"&&r.campos?.tecnico).map(r=>r.campos.tecnico))].map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
+    else if(f.type==="area") return `<div class="field" style="grid-column:1/-1"><label for="${id}">${f.label}</label><textarea id="${id}" placeholder="${esc(f.ph||"")}">${v}</textarea></div>`;
+    else if(f.type==="aplic"){const ate=$("#f-data")?.value||todayISO(), de=addDias(ate,-60);
+      const ap=registros.filter(r=>r.tipo==="aplicacao"&&!ehProg(r)&&r.data<=ate&&(r.data>=de||r.id===vals[c])).sort((a,b)=>b.data.localeCompare(a.data));
+      return `<div class="field c-aplic" style="grid-column:1/-1"${vals.categoria==="Fitotoxicidade"||vals[c]?"":" hidden"}><label for="${id}">${f.label}</label><select id="${id}"><option value="">— nenhuma —</option>${ap.map(r=>`<option value="${r.id}" ${r.id===vals[c]?"selected":""}>${esc(brDate(r.data)+" · "+(r.nome||"Aplicação")+" · "+talhoesTxt(r.talhoes,r.areas,r.data)+((r.campos?.produtos||[]).length?" · "+r.campos.produtos.map(p=>p.nome).join(", "):""))}</option>`).join("")}</select><small class="note">A aplicação suspeita de ter causado a fito (últimos 60 dias).</small></div>`}
     else input=`<input id="${id}" type="${f.type==="number"?"number":f.type==="date"?"date":"text"}" ${f.step?`step="${f.step}" inputmode="decimal"`:""} placeholder="${esc(f.ph||"")}" value="${v}">`;
     return `<div class="field"${f.dica?` style="grid-column:1/-1"`:""}><label for="${id}">${f.label}</label>${input}${f.dica?`<small class="note">${esc(f.dica)}</small>`:""}</div>`;
   }).join("");
   $("#campos").querySelectorAll(".multi .chip").forEach(b=>b.onclick=()=>b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"));
+  if($("#c-categoria")&&$("#campos .c-aplic")) $("#c-categoria").addEventListener("change",()=>{$("#campos .c-aplic").hidden=$("#c-categoria").value!=="Fitotoxicidade"&&!$("#c-aplicRef").value});
   if($("#c-plantadeira")){ // plantio: plantadeira pela cultura, espaçamento pela plantadeira
     const pl=$("#c-plantadeira"), es=$("#c-espacamento"), cu=$("#c-cultura");
     const doPlt=()=>{const p=plantadeiras().find(x=>x.nome===pl.value); if(p){es.value=p.esp; document.querySelectorAll("#prods .prod").forEach(r=>{const e=prodEstoque(r.querySelector(".p-nome").value); if(ehEmb(e)&&p.dose&&!r.querySelector(".p-dose").value){r.querySelector(".p-un").value=p.dose; embLinha(r)}})} prodTotais(); atualizaSaldos()};
@@ -2763,7 +2780,7 @@ function renderCampos(vals){
 }
 function resetForm(){
   editing=null; custoAnterior={}; $("#form-title").textContent="Novo registro"; $("#cancel-edit").hidden=true; $("#del-edit").hidden=true; delete $("#del-edit").dataset.armed; $("#del-edit").textContent="Excluir este lançamento"; $("#salvar").textContent="Salvar registro";
-  situacao="executada"; $("#f-data").value=todayISO(); $("#f-fim").value=""; $("#f-desc").value=""; $("#f-nome").value=""; talhoesSel=new Set(); areasSel={}; partesSel={}; tipo="plantio";
+  regAnx?.limpar(); situacao="executada"; $("#f-data").value=todayISO(); $("#f-fim").value=""; $("#f-desc").value=""; $("#f-nome").value=""; talhoesSel=new Set(); areasSel={}; partesSel={}; tipo="plantio";
   renderTipos(); renderTalhoes(); renderCampos({}); setSituacao("executada");
   descartarNovas(); fotosForm=[]; renderFotosForm();
 }
@@ -2892,6 +2909,8 @@ $("#view-lancar").addEventListener("submit",async e=>{
   if(tipo!=="chuva"){const nm=$("#f-nome").value.trim(); if(nm) body.nome=nm}
   if(dataFim&&dataFim>data) body.dataFim=dataFim;
   if(enviando){flash("Aguarde as fotos terminarem de enviar.");return}
+  if(regAnx?.ocupado()){flash("Aguarde o vídeo/áudio terminar de enviar.");return}
+  {const ax=regAnx?regAnx.get():[]; if(ax.length) body.anexos=ax}
   if(tipo!=="chuva") body.areas=areas;
   if(tipo!=="chuva"&&tipo!=="plantio"){const pt={}; for(const n of body.talhoes) if(partesSel[n]) pt[n]=partesSel[n]; if(Object.keys(pt).length) body.partes=pt}
   if(TIPOS[tipo].prods&&campos.produtos?.length){
@@ -2926,6 +2945,7 @@ $("#view-lancar").addEventListener("submit",async e=>{
 function linhaCampos(r){
   const out=Object.entries(r.campos||{}).map(([k,v])=>{
     const f=CAMPOS[k]; if(!f) return "";
+    if(k==="aplicRef"){const a=registros.find(x=>x.id===v); return {k:"Aplicação suspeita",v:a?`${brDate(a.data)} · ${a.nome||"Aplicação"}${(a.campos?.produtos||[]).length?" ("+a.campos.produtos.map(p=>p.nome).join(", ")+")":""}`:"(excluída)"}}
     const val=Array.isArray(v)?v.join(", "):k==="mm"?num(v)+" mm":k==="produtividade"?num(v)+" sc/ha":k==="maquina"?nomeMaq(v):k==="profundidade"?num(v)+" cm":k==="emergencia"||k==="inicio"||k==="encerrada"?brDate(v):k==="carencia"?num(v)+" dias":k==="espacamento"?String(v).replace(".",",")+" m":v;
     return {k:f.label.replace(/ \(.*\)/,""),v:val};
   }).filter(Boolean);
@@ -2974,6 +2994,17 @@ function ligaCards(root){
   root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editar(b.dataset.edit));
   root.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>excluir(b));
   root.querySelectorAll("[data-foto]").forEach(b=>b.onclick=()=>abrirFoto(b.dataset.foto));
+  root.querySelectorAll("[data-progrec]").forEach(b=>b.onclick=()=>progRecomendacao(b.dataset.progrec));
+}
+/* v137: recomendação da visita técnica → aplicação programada nas mesmas lavouras */
+function progRecomendacao(id){
+  const v=registros.find(x=>x.id===id); if(!v) return;
+  window.ciFecha?.(); resetForm(); setTipo("aplicacao"); setSituacao("programada");
+  talhoesSel=new Set(v.talhoes||[]); areasSel={...(v.areas||{})}; partesSel={}; for(const [t,p] of Object.entries(v.partes||{})) partesSel[t]=p==="todo"?"todo":[...p];
+  renderTalhoes(); renderCampos({cultura:v.campos?.cultura||""});
+  $("#f-nome").value=`Recomendação ${v.campos?.tecnico||"da visita"}`;
+  $("#f-desc").value=`Recomendação da visita técnica de ${brDate(v.data)}${v.campos?.tecnico?" ("+v.campos.tecnico+")":""}: ${v.campos.recomendacao}`;
+  show("lancar"); window.scrollTo({top:0}); flash("Preencha os produtos e a data e salve como programada.");
 }
 function recCard(r,extra="",acoesExtra=""){
   const cs=linhaCampos(r), prog=ehProg(r), temSit=r.tipo!=="chuva";
@@ -2986,9 +3017,10 @@ function recCard(r,extra="",acoesExtra=""){
       ${(r.campos?.produtos||[]).length?`<ul class="rec-prods">${r.campos.produtos.map(p=>`<li><span>${esc(p.nome)}${(p.embs||[]).length?`<span class="p-embs">${esc(embsTxt(p))}</span>`:""}</span><span>${esc(doseTxt(p))}${p.custoHa!=null?`<small>${brl(p.custoHa)}/ha</small>`:""}</span></li>`).join("")}${r.custoHa!=null?`<li class="cst"><span>${prog?"Custo previsto":"Custo da aplicação"}</span><span>${brl(r.custoHa)}/ha<small>${brl(r.custoTotal)} total${r.semCusto?` · ${r.semCusto} sem preço`:""}</small>${r.custoHaLiq!=null?`<small class="liq">com desconto ${brl(r.custoHaLiq)}/ha · ${brl(r.custoTotalLiq)}</small>`:""}</span></li>`:""}</ul>`:""}
       ${r.descricao?`<p class="rec-desc">${esc(r.descricao)}</p>`:""}
       ${(r.fotos||[]).length?`<div class="rec-fotos">${r.fotos.map((id,i)=>`<button type="button" data-foto="${esc(id)}" aria-label="Ampliar foto ${i+1}"><img src="${fotoSrc(esc(id))}" loading="lazy" alt="Foto ${i+1}"></button>`).join("")}</div>`:""}
+      ${(r.anexos||[]).length&&window.anxLinks?`<div class="rec-anx">${window.anxLinks(r.anexos,"Foto")}</div>`:""}
       ${extra}
       ${assinatura(r)}
-      <div class="rec-actions" style="flex-wrap:wrap;align-items:center">${acoesExtra}<button class="link" data-edit="${r.id}">Editar</button><button class="link danger" data-del="${r.id}">Excluir</button></div>
+      <div class="rec-actions" style="flex-wrap:wrap;align-items:center">${acoesExtra}${r.tipo==="visita"&&r.campos?.recomendacao?`<button class="link" data-progrec="${r.id}">📅 Programar a recomendação</button>`:""}<button class="link" data-edit="${r.id}">Editar</button><button class="link danger" data-del="${r.id}">Excluir</button></div>
     </article>`;
 }
 function editar(id,executarAgora){
@@ -2999,7 +3031,7 @@ function editar(id,executarAgora){
     const k=window.ciParteDe?.(r,n); if(Array.isArray(k)&&k.length){const ps=window.ciPartes(n,r.data); const ks=k.map(id=>ps.find(P=>P.key===id||P.ps.some(p=>p.id===id))?.key).filter(Boolean); if(ks.length) partesSel[n]=ks}}
   custoAnterior={}; for(const p of r.campos?.produtos||[]) if(p.custoUnit!=null) custoAnterior[p.produtoId||String(p.nome).toLowerCase()]={custoUnit:p.custoUnit,unidadeEst:p.unidadeEst,custoUnitLiq:p.custoUnitLiq};
   $("#f-data").value=r.data; $("#f-fim").value=r.dataFim||""; $("#f-desc").value=r.descricao||""; $("#f-nome").value=r.nome||"";
-  descartarNovas(); fotosForm=(r.fotos||[]).map(id=>({id,src:fotoSrc(id)})); renderFotosForm();
+  descartarNovas(); fotosForm=(r.fotos||[]).map(id=>({id,src:fotoSrc(id)})); renderFotosForm(); regAnx?.set(r.anexos||[]);
   renderTipos(); renderTalhoes(); renderCampos({...(r.campos||{}),_romaneios:r.romaneios});
   $("#form-title").textContent=executarAgora?"Executar atividade programada":"Editar registro"; $("#cancel-edit").hidden=false; $("#del-edit").hidden=false; $("#salvar").textContent=executarAgora?"Confirmar execução":"Salvar alterações";
   if(executarAgora){custoAnterior={}; $("#f-data").value=todayISO(); $("#f-fim").value=""; setSituacao("executada")} else setSituacao(r.situacao==="programada"?"programada":"executada");
@@ -5303,7 +5335,7 @@ function aplicaPropriedade(d){
   TANQUE=propCfg.tanque;
   $("#hd-eyebrow").textContent=`${propCfg.nome||"Caderno de campo"} · ${num(somaHa())} ha`;
   opcoesTalhao(); opcoesPgTalhao(); opcoesLocalNt(); opcoesLocalBf();
-  try{renderTalhoes(); renderCampos({}); renderDiesel(); renderGraos(); renderLista(); renderProgramacao(); agendaPainel()}catch(e){console.error(e)}
+  try{renderTalhoes(); if(!formTemDados()) renderCampos({}); renderDiesel(); renderGraos(); renderLista(); renderProgramacao(); agendaPainel()}catch(e){console.error(e)}
   if($("#view-config").hidden||!document.activeElement?.closest?.("#cfg-prop")) cfgPreenche();
 }
 function cfgPreenche(){

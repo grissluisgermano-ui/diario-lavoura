@@ -2,7 +2,8 @@
    Só guarda o arquivo (não lê dados: a leitura automática continua só no XML).
    Formato: anexos:[{id, nome, tipo:"foto"|"arquivo", mime, tam, em}] — foto reduzida em "fotos", PDF em ponte.arquivos. */
 (function(){
-  const ext=a=>a.tipo==="foto"?"FOTO":/^video\//.test(a.mime||"")||/\.(mov|mp4|m4v|3gp|webm)$/i.test(a.nome||"")?"VÍD":/pdf/i.test(a.mime||"")||/\.pdf$/i.test(a.nome||"")?"PDF":((a.nome||"").split(".").pop()||"ARQ").slice(0,4).toUpperCase();
+  const AUD=/\.(m4a|mp3|ogg|opus|oga|wav|aac|amr|caf)$/i, ehAudio=a=>/^audio\//.test(a.type||a.mime||"")||AUD.test(a.name||a.nome||"");
+  const ext=a=>a.tipo==="foto"?"FOTO":ehAudio(a)?"ÁUD":/^video\//.test(a.mime||"")||/\.(mov|mp4|m4v|3gp|webm)$/i.test(a.nome||"")?"VÍD":/pdf/i.test(a.mime||"")||/\.pdf$/i.test(a.nome||"")?"PDF":((a.nome||"").split(".").pop()||"ARQ").slice(0,4).toUpperCase();
   const ehFoto=f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name||"");
   const ehVideo=a=>/^video\//.test(a.type||a.mime||"")||/\.(mov|mp4|m4v|3gp|webm)$/i.test(a.name||a.nome||"");
   const VID_MAX=25*1024*1024; // vídeo: até 25 MB depois de reduzido (uns 3 minutos)
@@ -63,6 +64,7 @@
       const f=await ponte.arquivos.abrir(a.id); st&&(st.textContent="");
       const pdf=/pdf/i.test(f.type||a.mime||"")||/\.pdf$/i.test(a.nome||"");
       if(ehVideo({type:f.type||a.mime,name:a.nome})){verVideo(f,a.nome); return}
+      if(ehAudio({type:f.type||a.mime,name:a.nome})){verVideo(f,a.nome,true); return}
       if(pdf&&await verPdf(f,a.nome)) return; // visualizador dentro do app (celular e computador)
       if(!/iPhone|iPad|Android/i.test(navigator.userAgent)){const u=URL.createObjectURL(f), w=window.open(u,"_blank"); setTimeout(()=>URL.revokeObjectURL(u),120000); if(w) return}
       await downloads.save({filename:a.nome,data:f});
@@ -94,12 +96,12 @@
   }
   window.anxVerPdf=verPdf; window.anxVerVideo=(f,n)=>verVideo(f,n); window.anxEhVideo=ehVideo; window.anxVidMax=25*1024*1024;
   // vídeo: tocador por cima de tudo (mesma janela do PDF)
-  function verVideo(file,nome){
+  function verVideo(file,nome,audio){
     let ov=document.getElementById("ax-pdf");
     if(!ov){ov=document.createElement("div"); ov.id="ax-pdf"; ov.className="ax-pdf"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); document.body.appendChild(ov);
       document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!ov.hidden){ov.hidden=true; ov.innerHTML=""}})}
-    const u=URL.createObjectURL(file.type?file:new File([file],nome||"video.mp4",{type:"video/mp4"}));
-    ov.innerHTML=`<div class="ax-pdf-cab"><b>${esc(nome||"Vídeo")}</b><span class="ax-pdf-bt"><button type="button" class="btn ghost fn-mini" id="ax-pdf-sv">${/iPhone|iPad|Android/i.test(navigator.userAgent)?"Compartilhar / salvar":"Baixar"}</button><button type="button" class="ax-pdf-x" id="ax-pdf-x" aria-label="Fechar">✕</button></span></div><div class="ax-pdf-pg"><video controls playsinline autoplay src="${u}" style="max-width:100%;max-height:80vh;display:block;margin:0 auto;background:#000"></video></div>`;
+    const u=URL.createObjectURL(file.type?file:new File([file],nome||(audio?"audio.m4a":"video.mp4"),{type:audio?"audio/mp4":"video/mp4"}));
+    ov.innerHTML=`<div class="ax-pdf-cab"><b>${esc(nome||"Vídeo")}</b><span class="ax-pdf-bt"><button type="button" class="btn ghost fn-mini" id="ax-pdf-sv">${/iPhone|iPad|Android/i.test(navigator.userAgent)?"Compartilhar / salvar":"Baixar"}</button><button type="button" class="ax-pdf-x" id="ax-pdf-x" aria-label="Fechar">✕</button></span></div><div class="ax-pdf-pg">${audio?`<audio controls autoplay src="${u}" style="width:100%;max-width:520px;display:block;margin:40px auto"></audio>`:`<video controls playsinline autoplay src="${u}" style="max-width:100%;max-height:80vh;display:block;margin:0 auto;background:#000"></video>`}</div>`;
     ov.hidden=false;
     ov.querySelector("#ax-pdf-x").onclick=()=>{ov.hidden=true; ov.innerHTML=""; URL.revokeObjectURL(u)};
     ov.querySelector("#ax-pdf-sv").onclick=()=>downloads.save({filename:nome||"video.mp4",data:file}).catch(()=>{});
@@ -110,7 +112,7 @@
   // fotoRot: nome mostrado para foto (padrão "Foto da nota"); com mais de uma foto, numera ("Foto 1", "Foto 2")
   window.anxLinks=(lista,fotoRot)=>{const l=lista||[], nf=l.filter(a=>ext(a)==="FOTO").length; let i=0;
     return l.map(a=>{const fo=ext(a)==="FOTO", rot=fo?(fotoRot?fotoRot+(nf>1?" "+(++i):""):"Foto da nota"):a.nome;
-      return `<button type="button" class="link anx-link" data-anx="${esc(JSON.stringify({id:a.id,tipo:a.tipo,nome:a.nome}))}">${ext(a)==="VÍD"?"🎬":ext(a)==="PDF"?"📄":fo?"📷":"📎"} ${esc(rot)}</button>`}).join("")};
+      return `<button type="button" class="link anx-link" data-anx="${esc(JSON.stringify({id:a.id,tipo:a.tipo,nome:a.nome}))}">${ext(a)==="VÍD"?"🎬":ext(a)==="ÁUD"?"🎤":ext(a)==="PDF"?"📄":fo?"📷":"📎"} ${esc(rot)}</button>`}).join("")};
   document.addEventListener("click",ev=>{const b=ev.target.closest("[data-anx]"); if(!b) return; ev.preventDefault(); try{abre(JSON.parse(b.dataset.anx))}catch{}});
 
   // campo de anexos dentro de um formulário: anxCampo(elemento) → {get, set, limpar, ocupado}

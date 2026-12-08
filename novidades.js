@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:137,data:"08/12/2026",titulo:"Visita técnica, fitotoxicidade e vídeos/áudios nos lançamentos",tags:["visita","técnico","agrônomo","recomendação","fito","fitotoxicidade","ocorrência","vídeo","áudio","foto","emergência"],
+   texto:"- Novo tipo no Lançar: \"Visita técnica\" — técnico, lavoura, estádio da cultura, observações e recomendações, com fotos, vídeos, áudios e PDF. Aparece no Histórico e na tela do talhão, junto do plantio, aplicações e colheita.\n- No cartão da visita, \"📅 Programar a recomendação\" abre uma aplicação programada nas mesmas lavouras, com o texto da recomendação.\n- Ocorrência ganhou as categorias Fitotoxicidade, Daninha e Emergência / estande. Na fito dá para apontar a aplicação suspeita.\n- Todo lançamento agora aceita vídeo, áudio e PDF (além das fotos). Para pôr a foto que faltou: Histórico → Editar o lançamento.",
+   onde:[{view:"lancar",sel:"#tipos",l:"Lavoura → Lançar → Visita técnica / Ocorrência"}]},
   {v:136,data:"08/12/2026",titulo:"Cartão de crédito com fatura e parcelas",tags:["financeiro","cartão","cartao","fatura","parcelado","contas a pagar"],
    texto:"O cartão de crédito agora tem o dia de fechamento e o dia de vencimento da fatura (Resumo → Contas → Editar o cartão).\n\nAo lançar uma compra com a forma \"Cartão de crédito\", escolha o cartão e se foi à vista ou parcelado (em quantas vezes). O app calcula em qual fatura cada parcela cai e já lança as parcelas futuras em \"A pagar\", cada uma no vencimento da sua fatura.\n\nEm Contas aparece a caixa \"💳 Faturas do cartão\": cada fatura com as compras dela e o botão \"Pagar a fatura\", que dá baixa em todas de uma vez na conta escolhida.",
    onde:[{view:"fin_contas",sel:"#fn-fat-box",l:"Financeiro → Contas → Faturas do cartão"},{view:"fin_resumo",l:"Financeiro → Resumo → Contas (cadastro do cartão)"}]},
