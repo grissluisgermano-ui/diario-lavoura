@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:138,data:"08/12/2026",titulo:"Botão Colar ao lado de todo botão de anexar",tags:["colar","copiar","área de transferência","foto","vídeo","áudio","pdf","anexo","whatsapp"],
+   texto:"Agora, ao lado de todo botão de anexar foto, vídeo, áudio ou PDF, tem o botão 📋 Colar.\n\nCopie o arquivo no WhatsApp ou na Galeria (segure em cima → Copiar), volte ao app e toque em Colar. Se o celular pedir, toque em \"Colar\" de novo na mensagem que aparece.\n\nSe o celular não deixar colar direto, abre um quadro: toque e segure dentro dele e escolha Colar. No computador, clique no quadro e aperte Ctrl+V.\n\nFoto colada funciona em qualquer celular. Vídeo e PDF dependem do aparelho: se não colar, salve o arquivo no celular e use o botão de anexar.",
+   onde:[{view:"lancar",sel:"#f-anx .cl-bt",l:"Lançar → Vídeos, áudios e PDF"}]},
   {v:137,data:"08/12/2026",titulo:"Visita técnica, fitotoxicidade e vídeos/áudios nos lançamentos",tags:["visita","técnico","agrônomo","recomendação","fito","fitotoxicidade","ocorrência","vídeo","áudio","foto","emergência"],
    texto:"- Novo tipo no Lançar: \"Visita técnica\" — técnico, lavoura, estádio da cultura, observações e recomendações, com fotos, vídeos, áudios e PDF. Aparece no Histórico e na tela do talhão, junto do plantio, aplicações e colheita.\n- No cartão da visita, \"📅 Programar a recomendação\" abre uma aplicação programada nas mesmas lavouras, com o texto da recomendação.\n- Ocorrência ganhou as categorias Fitotoxicidade, Daninha e Emergência / estande. Na fito dá para apontar a aplicação suspeita.\n- Todo lançamento agora aceita vídeo, áudio e PDF (além das fotos). Para pôr a foto que faltou: Histórico → Editar o lançamento.",
    onde:[{view:"lancar",sel:"#tipos",l:"Lavoura → Lançar → Visita técnica / Ocorrência"}]},

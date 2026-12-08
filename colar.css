@@ -1,0 +1,17 @@
+/* Colar da área de transferência (colar.js, v138) */
+.cl-bt{margin-left:6px}
+.anx .cl-bt,.ax-sec .cl-bt{margin-top:6px}
+.anx .cl-bt,.ax-sec .cl-bt{margin-left:0}
+.cl-modal{position:fixed;inset:0;z-index:9800;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.cl-modal[hidden]{display:none}
+.cl-box{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:14px 16px;width:min(420px,100%);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.cl-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cl-cab b{font-size:1.05rem}
+.cl-x{background:none;border:0;font-size:1.2rem;cursor:pointer;padding:4px 8px;color:inherit}
+.cl-av{background:#fff4d6;border:1px solid #f0d27a;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:.9rem}
+.cl-area{min-height:120px;border:2px dashed var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:1.05rem;color:var(--muted);background:var(--sunk);outline:none;-webkit-user-select:text;user-select:text}
+.cl-area:focus{background:var(--bg)}
+.cl-area img{max-width:100%;max-height:160px}
+.cl-dica{margin:8px 0 0}
+.cl-st{color:#b3261e;margin:6px 0 0;min-height:1em}
+.cl-area:empty::before{content:attr(data-ph);font-weight:600}
