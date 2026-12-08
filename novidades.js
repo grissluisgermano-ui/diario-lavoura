@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:139,data:"08/12/2026",titulo:"Gravar áudio direto no lançamento",tags:["áudio","gravar","microfone","gravação","visita","técnico"],
+   texto:"No Lançar, em \"Vídeos, áudios e PDF\", tem o botão 🎤 Gravar áudio: toque, fale, e toque em ⏹ Parar e guardar. O áudio fica anexado ao lançamento, sem passar pelo WhatsApp nem pelos Arquivos do iPhone.\n\nNa primeira vez o iPhone pergunta se pode usar o microfone: toque em Permitir.\n\n- Cancelar descarta a gravação.\n- A gravação para sozinha em 15 minutos.\n- Cada minuto ocupa só uns 0,5 MB.",
+   onde:[{view:"lancar",sel:"#f-anx .anx-rec-go",l:"Lançar → Gravar áudio"}]},
   {v:138,data:"08/12/2026",titulo:"Botão Colar ao lado de todo botão de anexar",tags:["colar","copiar","área de transferência","foto","vídeo","áudio","pdf","anexo","whatsapp"],
    texto:"Agora, ao lado de todo botão de anexar foto, vídeo, áudio ou PDF, tem o botão 📋 Colar.\n\nCopie o arquivo no WhatsApp ou na Galeria (segure em cima → Copiar), volte ao app e toque em Colar. Se o celular pedir, toque em \"Colar\" de novo na mensagem que aparece.\n\nSe o celular não deixar colar direto, abre um quadro: toque e segure dentro dele e escolha Colar. No computador, clique no quadro e aperte Ctrl+V.\n\nFoto colada funciona em qualquer celular. Vídeo e PDF dependem do aparelho: se não colar, salve o arquivo no celular e use o botão de anexar.",
    onde:[{view:"lancar",sel:"#f-anx .cl-bt",l:"Lançar → Vídeos, áudios e PDF"}]},

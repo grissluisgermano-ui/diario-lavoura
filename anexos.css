@@ -43,3 +43,11 @@
 .ax-pdf-pg{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px;-webkit-overflow-scrolling:touch}
 .ax-pdf-pg canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:100%;height:auto}
 .ax-pdf-pg .note{color:#eee}
+/* Gravar áudio no campo de anexos (v139) */
+.anx-rec-go{margin-top:6px;text-transform:none;letter-spacing:0}
+.anx-rec{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px;padding:10px 12px;border-radius:10px;background:#fdecea;border:1px solid #f1b8b1}
+.anx-rec b{font-size:1rem;color:#9b2c1f}
+.anx-rec-t{font-variant-numeric:tabular-nums}
+.anx-rec-dot{width:12px;height:12px;border-radius:50%;background:#d93025;animation:anxPisca 1s infinite}
+@keyframes anxPisca{50%{opacity:.25}}
+.anx-rec-ok{padding:8px 14px}

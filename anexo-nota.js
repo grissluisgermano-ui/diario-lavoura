@@ -118,10 +118,38 @@
   // campo de anexos dentro de um formulário: anxCampo(elemento) → {get, set, limpar, ocupado}
   window.anxCampo=function(el,op={}){
     let lista=[], enviando=0, msg="", pct=null;
+    // gravar áudio pelo microfone (v139): só nos campos que aceitam áudio
+    const podeGravar=/audio/.test(op.accept||"")&&!!(window.MediaRecorder&&navigator.mediaDevices?.getUserMedia);
+    let rec=null, recIni=0, recTimer=null, recChunks=[], recCancel=false, recStream=null;
+    const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+    const REC_MAX=15*60;
+    const recPara=(cancela)=>{recCancel=!!cancela; try{rec&&rec.state!=="inactive"&&rec.stop()}catch{}};
+    async function recComeca(){
+      msg="";
+      try{recStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+      catch(e){msg=/NotAllowed|Permission/i.test(e?.name||e?.message||"")?"O microfone não foi liberado. No iPhone: Ajustes → Safari → Microfone → Permitir (ou toque em Permitir quando o app pedir).":"Não consegui abrir o microfone."; return pinta()}
+      const tipo=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg"].find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+      try{rec=new MediaRecorder(recStream,tipo?{mimeType:tipo,audioBitsPerSecond:64000}:{})}catch{rec=new MediaRecorder(recStream)}
+      recChunks=[]; recCancel=false;
+      rec.ondataavailable=e=>{if(e.data&&e.data.size) recChunks.push(e.data)};
+      rec.onstop=()=>{
+        clearInterval(recTimer); recStream?.getTracks().forEach(t=>t.stop());
+        const mt=(rec.mimeType||tipo||"audio/mp4").split(";")[0], cancel=recCancel; rec=null; pinta();
+        if(cancel||!recChunks.length) return;
+        const d=new Date(),p=n=>String(n).padStart(2,"0"), ext=/mp4|m4a|aac/.test(mt)?"m4a":/ogg/.test(mt)?"ogg":"webm";
+        const f=new File(recChunks,`audio-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`,{type:mt});
+        const inp=el.querySelector('input[type="file"]');
+        try{const dt=new DataTransfer(); dt.items.add(f); inp.files=dt.files; inp.dispatchEvent(new Event("change",{bubbles:true}))}
+        catch{ (async()=>{enviando++; pinta(); try{lista.push(await envia(f))}catch(err){msg=erroTxt(err,f)} finally{enviando--; pinta(); op.muda?.(lista.map(a=>({...a})))}})() }
+      };
+      rec.start(1000); recIni=Date.now(); pinta();
+      recTimer=setInterval(()=>{const t=(Date.now()-recIni)/1000; const b=el.querySelector(".anx-rec-t"); if(b) b.textContent=mmss(t); if(t>=REC_MAX) recPara(false)},500);
+    }
     const pinta=()=>{
       el.innerHTML=`<div class="anx">
         ${lista.map((a,i)=>`<div class="anx-it"><span class="ax-ext">${ext(a)}</span><button type="button" class="anx-nm" data-i="${i}">${esc(a.nome)}</button><button type="button" class="rm" data-rm="${i}" aria-label="Tirar ${esc(a.nome)}">×</button></div>`).join("")}
         <label class="btn ghost anx-add">📎 ${lista.length?"Adicionar outro":(op.rotulo||"Anexar foto ou PDF da nota")}<input type="file" accept="${op.accept||"image/*,application/pdf,.pdf"}" multiple hidden></label>
+        ${podeGravar?(rec?`<div class="anx-rec on"><span class="anx-rec-dot" aria-hidden="true"></span><b>Gravando <span class="anx-rec-t">${mmss((Date.now()-recIni)/1000)}</span></b><button type="button" class="btn anx-rec-ok">⏹ Parar e guardar</button><button type="button" class="link anx-rec-x">Cancelar</button></div>`:`<button type="button" class="btn ghost anx-rec-go">🎤 Gravar áudio</button>`):""}
         <span class="note anx-st" role="status">${pct!=null?`Reduzindo o vídeo… ${pct}% — deixe esta tela aberta`:enviando?`Enviando ${enviando} arquivo${enviando>1?"s":""}…`:esc(msg)}</span>
       </div>`;
       el.querySelector("input").onchange=async e=>{
@@ -132,10 +160,13 @@
           finally{enviando--; pinta()}}
         if(fs.length) op.muda?.(lista.map(a=>({...a})));
       };
+      el.querySelector(".anx-rec-go")?.addEventListener("click",recComeca);
+      el.querySelector(".anx-rec-ok")?.addEventListener("click",()=>recPara(false));
+      el.querySelector(".anx-rec-x")?.addEventListener("click",()=>recPara(true));
       el.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{lista.splice(+b.dataset.rm,1); pinta(); op.muda?.(lista.map(a=>({...a})))});
       el.querySelectorAll(".anx-nm").forEach(b=>b.onclick=()=>abre(lista[+b.dataset.i],el.querySelector(".anx-st")));
     };
     pinta();
-    return {get:()=>lista.map(a=>({...a})), set:l=>{lista=(l||[]).map(a=>({...a})); msg=""; pinta()}, limpar:()=>{lista=[]; msg=""; pinta()}, ocupado:()=>enviando>0};
+    return {get:()=>lista.map(a=>({...a})), set:l=>{lista=(l||[]).map(a=>({...a})); msg=""; pinta()}, limpar:()=>{lista=[]; msg=""; pinta()}, ocupado:()=>enviando>0||!!rec};
   };
 })();
