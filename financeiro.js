@@ -481,14 +481,66 @@ function renderFluxo(s){
     return `<tr${m===ymH?' class="fn-hoje"':""}><td>${mesLab(m)}${m>ymH?" (previsto)":m===ymH?" (este mês)":""}</td><td>${brl(d.ent+d.pEnt)}</td><td>${brl(d.sai+d.pSai)}</td><td class="${fim[m]<0?"fn-neg":""}">${brl(fim[m])}</td></tr>`}).join("")}</tbody></table>`;
 }
 
+/* ---------- cartão de crédito (v136): compra no cartão = conta a pagar no vencimento de cada fatura ---------- */
+const cartoes=()=>fnContas.filter(c=>c.tipo==="cartao");
+const diaEm=(y,m,d)=>{const ult=new Date(y,m+1,0).getDate(); const t=new Date(y,m,Math.min(d,ult)); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`};
+// compra até o dia anterior ao fechamento entra na fatura que fecha neste mês; no dia do fechamento ou depois, na do mês seguinte
+function fatVenc(c,iso,k=0){ if(!c?.fechamento||!c?.vencDia||!iso) return null;
+  const [y,m,d]=iso.split("-").map(Number); let mf=m-1+(d>=c.fechamento?1:0)+k;
+  const mv=mf+(c.vencDia<=c.fechamento?1:0);
+  return {fecha:diaEm(y,mf,c.fechamento),venc:diaEm(y,mv,c.vencDia)} }
+window.finFatVenc=fatVenc;
+function ccVis(){
+  const on=fnNat==="pagar"&&$("#fn-forma").value==="cartao", cs=cartoes(); $("#fn-cc-box").hidden=!on; if(!on) return false;
+  const v=$("#fn-cc").value; $("#fn-cc").innerHTML=cs.length?cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join(""):`<option value="">Nenhum cartão cadastrado</option>`;
+  if(v&&cs.some(c=>c.id===v)) $("#fn-cc").value=v; $("#fn-cc-nf").hidden=$("#fn-cc-modo").value!=="parc"; return true}
+function ccAplica(){
+  if(!ccVis()) return; const c=cartoes().find(x=>x.id===$("#fn-cc").value), st=$("#fn-cc-st");
+  if(!c){st.innerHTML=`Cadastre o cartão em <b>Resumo → Contas → + Nova conta</b> (tipo Cartão de crédito), com o dia de fechamento e de vencimento da fatura.`; return}
+  const d=$("#fn-data").value||hoje(), f0=fatVenc(c,d);
+  if(!f0){st.innerHTML=`Falta informar no cartão <b>${esc(c.nome)}</b> o dia de fechamento e o de vencimento da fatura (Resumo → Contas → Editar).`; return}
+  const n=$("#fn-cc-modo").value==="parc"?Math.max(1,Math.min(48,parseInt($("#fn-cc-n").value)||1)):1;
+  const atual=parcsLer(), total=atual.reduce((t,p)=>t+(p.valor>0?p.valor:0),0)||itensLer().reduce((t,i)=>t+(i.valor>0?i.valor:0),0);
+  const cada=Math.floor(total/n*100)/100;
+  parcsRender(Array.from({length:n},(_,i)=>({venc:fatVenc(c,d,i).venc,valor:total>0?(i===n-1?+(total-cada*(n-1)).toFixed(2):cada):null})));
+  st.innerHTML=`Compra em ${brDate(d)}: entra na fatura que fecha em <b>${brDate(f0.fecha)}</b> e vence em <b>${brDate(f0.venc)}</b>.${n>1?` ${n} parcelas, uma em cada fatura (até ${brDate(fatVenc(c,d,n-1).venc)}).`:""} Fica em "A pagar" até você pagar a fatura (Contas → Faturas do cartão).`;
+}
+/* faturas em aberto: compras com cartaoId agrupadas por cartão + vencimento */
+const fatAbertos=new Set();
+function renderFaturas(){
+  const box=$("#fn-fat-box"); if(!box) return;
+  const ab=fnLanc.filter(l=>l.cartaoId&&l.natureza==="pagar"&&l.status!=="pago");
+  if(!ab.length){box.innerHTML="";return}
+  const g=new Map(); for(const l of ab){const k=l.cartaoId+"|"+l.vencimento; (g.get(k)||g.set(k,[]).get(k)).push(l)}
+  const h=hoje(), porC=new Map(); for(const [k,ls] of g){const [cid,v]=k.split("|"); (porC.get(cid)||porC.set(cid,[]).get(cid)).push({k,v,ls})}
+  const contasPg=fnContas.filter(c=>c.tipo!=="cartao");
+  box.innerHTML=`<h3 class="sub-h">💳 Faturas do cartão</h3>`+[...porC].map(([cid,fs])=>{const c=fnContas.find(x=>x.id===cid);
+    fs.sort((a,b)=>a.v.localeCompare(b.v)); const prox=fs.slice(0,3), resto=fs.slice(3);
+    return prox.map(({k,v,ls})=>{const t=ls.reduce((s,l)=>s+vp(l),0), venc=v<h;
+      return `<details class="fn-fat ${venc?"venc":""}" data-fat="${esc(k)}" ${fatAbertos.has(k)?"open":""}><summary><b>${esc(c?.nome||"Cartão")}</b> · fatura ${venc?"vencida em":"vence"} ${brDate(v)} <span class="fn-fat-v">${brl(t)}</span> <small class="note">(${ls.length} ${ls.length>1?"compras":"compra"})</small></summary>
+        <div class="fn-fat-it">${ls.map(l=>`<div class="row"><span>${esc(l.descricao||"")}${l.parcela?` <small class="note">parcela ${esc(l.parcela)}</small>`:""}</span><b>${brl(vp(l))}</b></div>`).join("")}</div>
+        <div class="row fn-fat-pg"><label>Pago em <input type="date" class="ft-d" value="${h}"></label><select class="ft-c">${contasPg.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("")||`<option value="">Sem conta</option>`}</select><button type="button" class="btn fn-mini ft-ok">Pagar a fatura</button></div></details>`}).join("")
+      +(resto.length?`<p class="note">Mais ${resto.length} fatura${resto.length>1?"s":""} futura${resto.length>1?"s":""} de ${esc(c?.nome||"cartão")} (${brl(resto.reduce((s,f)=>s+f.ls.reduce((a,l)=>a+vp(l),0),0))}) — parcelas que ainda vão vencer.</p>`:"")}).join("");
+  box.querySelectorAll(".fn-fat").forEach(d=>{const k=d.dataset.fat;
+    d.addEventListener("toggle",()=>d.open?fatAbertos.add(k):fatAbertos.delete(k));
+    const cp=contaPadrao?.(); if(cp&&contasPg.some(x=>x.id===cp)) d.querySelector(".ft-c").value=cp;
+    d.querySelector(".ft-ok").onclick=async ev=>{const b=ev.currentTarget, ls=g.get(k)||[]; if(!ls.length) return;
+      if(!b.dataset.ok){b.dataset.ok="1"; b.textContent=`Confirmar: pagar ${brl(ls.reduce((s,l)=>s+vp(l),0))}`; return}
+      b.disabled=true; const pagoEm=d.querySelector(".ft-d").value||hoje(), contaId=d.querySelector(".ft-c").value||null;
+      try{for(const l of ls){const {id,...doc}=l; await db.collection("fin_lanc").doc(id).set({...doc,status:"pago",pagoEm,contaId,fatPaga:true})}
+        window.ponte?.aviso?.("Fatura paga.",true)}catch(err){console.error(err); b.disabled=false; b.textContent="Não consegui. Tente de novo."}}});
+}
+
 /* ---------- cadastro de contas ---------- */
 let fcEdit=null;
 function contaForm(c){
   fcEdit=c?.id||null; $("#fn-conta-form").hidden=false;
   $("#fn-conta-tit").textContent=c?"Editar conta":"Nova conta";
   $("#fc-nome").value=c?.nome||""; $("#fc-tipo").value=c?.tipo||"banco"; $("#fc-saldo").value=c?f2(Number(c.saldoInicial)||0):""; $("#fc-data").value=c?.dataInicial||inicio();
+  $("#fc-fecha").value=c?.fechamento||""; $("#fc-venc").value=c?.vencDia||""; fcCcVis();
   $("#fc-nome").focus();
 }
+function fcCcVis(){$("#fc-cc").hidden=$("#fc-tipo").value!=="cartao"}
 function contaFecha(){fcEdit=null; $("#fn-conta-form").hidden=true}
 
 /* ---------- formulário de lançamento ---------- */
@@ -648,6 +700,7 @@ function fnReset(){
   itensRender([]); parcsRender([{venc:hoje(),valor:null}]);
   opcoesConta("#fn-conta",null,"Sem conta (só histórico)"); opcoesConta("#fn-de"); opcoesConta("#fn-para");
   fnSetNat(fnNat==="transf"&&!fnContas.length?"pagar":fnNat);
+  $("#fn-cc-modo").value="avista"; $("#fn-cc-st").textContent=""; ccVis();
 }
 function origemTxt(t){$("#fn-origem").hidden=!t; $("#fn-origem").innerHTML=t||""}
 function formDePendencia(p){
@@ -674,6 +727,7 @@ function formEditar(l){
     {const fid=l.grupo||l.id, mq=(typeof manut!=="undefined"?manut:[]).find(x=>x.finId===fid), bf=(typeof bfServ!=="undefined"?bfServ:[]).find(x=>x.finId===fid);
      maqVis({"#fn-maq":l.maquinaId||mq?.maquinaId||"","#fn-bf":l.benfId||bf?.benfId||""})}
     itensRender(l.itens||[]); parcsRender([{venc:l.vencimento,valor:l.valor}]); fnAnx.set(l.anexos||[]);
+    if(ccVis()&&l.cartaoId){$("#fn-cc").value=l.cartaoId; $("#fn-cc-st").textContent=l.parcela?`Parcela ${l.parcela} da compra no cartão.`:""}
     if(l.status==="pago"){$("#fn-pago-em").value=l.pagoEm||""; opcoesConta("#fn-conta",l.contaId||"","Sem conta (só histórico)")}
     fnSetSit(fnSit);
   }
@@ -711,6 +765,7 @@ async function salvarLanc(ev){
   const base={natureza:fnNat,descricao,pessoa:$("#fn-pessoa").value.trim(),categoria:$("#fn-cat").value,forma:$("#fn-forma").value,competencia:comp,
     nf:$("#fn-nf").value.trim(),titular:$("#fn-tit").value.trim(),itens:itensLer(),anexos:fnAnx.get(),obs,maquinaId:maqConta().maquinaId,benfId:maqConta().benfId,contrato:$("#fn-contrato").value.trim().replace(/^contrato\s*/i,""),...destinoLer()};
   if(fnOrigem) base.origem=fnOrigem; if(fnChave) base.chave=fnChave;
+  if(fnNat==="pagar"&&base.forma==="cartao"&&$("#fn-cc").value) base.cartaoId=$("#fn-cc").value; else base.cartaoId=null;
   if(base.categoria==="financ"){const j=parseNum($("#fn-juros").value); base.juros=j>=0?+j.toFixed(2):null} else base.juros=null;
   const pago=fnSit==="pago"?{status:"pago",pagoEm:$("#fn-pago-em").value||parcs[0].venc,contaId:$("#fn-conta").value||null}:{status:"aberto"};
   if(!fnEdit&&fnNat==="pagar"&&(fnChave||base.nf)){ // mesma nota já lançada: avisa e só salva no 2º toque
@@ -1259,6 +1314,7 @@ function renderContas(){
   $("#fn-s-pagar").textContent=brlC(sm(ab.filter(l=>l.natureza==="pagar")));
   $("#fn-s-receber").textContent=brlC(sm(ab.filter(l=>l.natureza==="receber")));
   const v=ab.filter(l=>l.vencimento<h); $("#fn-s-venc").textContent=v.length?brlC(sm(v)):"0";
+  renderFaturas();
   $("#fn-filtro").innerHTML=Object.entries(FN_FILTROS).map(([k,l])=>`<button type="button" class="chip" aria-pressed="${k===fnFiltro}" data-k="${k}">${l}</button>`).join("");
   $("#fn-filtro").querySelectorAll("button").forEach(b=>b.onclick=()=>{fnFiltro=b.dataset.k;renderContas()});
   const q=norm($("#fn-busca").value);
@@ -1711,6 +1767,11 @@ $("#fn-cats-salvar").onclick=salvarCats;
 {const tip=$("#pn-tip"); if(tip&&tip.parentElement!==document.body) document.body.appendChild(tip)}
 $("#fn-item-add").onclick=()=>{itensRender([...itensLer(),{desc:"",valor:null}]); const r=[...document.querySelectorAll("#fn-itens .i-desc")].pop(); r?.focus()};
 $("#fn-dividir").onclick=dividir;
+$("#fn-forma").addEventListener("change",ccAplica);
+["#fn-cc","#fn-cc-modo"].forEach(x=>$(x).addEventListener("change",ccAplica));
+$("#fn-cc-n").addEventListener("change",ccAplica);
+$("#fn-data").addEventListener("change",()=>{if(!fnEdit&&$("#fn-forma").value==="cartao") ccAplica()});
+$("#fc-tipo").addEventListener("change",fcCcVis);
 $("#fn-cat").addEventListener("change",jurosVis);
 $("#fn-cat").addEventListener("change",()=>document.querySelectorAll("#fn-itens .fn-item2").forEach(r=>r._vis?.()));
 $("#fn-np").addEventListener("change",dividir);
@@ -1725,6 +1786,7 @@ $("#fn-conta-form").addEventListener("submit",async ev=>{
   const nome=$("#fc-nome").value.trim(); if(!nome){flash("#fc-toast","Dê um nome para a conta.");$("#fc-nome").focus();return}
   const sv=parseNum($("#fc-saldo").value);
   const body={nome,tipo:$("#fc-tipo").value,saldoInicial:Number.isFinite(sv)?sv:0,dataInicial:$("#fc-data").value||hoje()};
+  if(body.tipo==="cartao"){const dia=v=>{const n=parseInt(v,10); return n>=1&&n<=31?n:null}; body.fechamento=dia($("#fc-fecha").value); body.vencDia=dia($("#fc-venc").value)}
   $("#fc-salvar").disabled=true;
   try{ if(fcEdit){const o=fnContas.find(c=>c.id===fcEdit); await db.collection("fin_contas").doc(fcEdit).set({...body,criadoEm:o?.criadoEm||new Date().toISOString()})}
        else await db.collection("fin_contas").add({...body,criadoEm:new Date().toISOString()});

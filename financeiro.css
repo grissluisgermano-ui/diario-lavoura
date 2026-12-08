@@ -161,3 +161,13 @@
 
 .fn-cd-docs{display:flex;flex-direction:column;gap:4px}
 .fn-cd-doc{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+
+/* v136 cartão de crédito */
+.fn-cc-box{border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+#fn-fat-box .fn-fat{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--card,#fff)}
+#fn-fat-box .fn-fat.venc{border-color:var(--danger,#b33)}
+#fn-fat-box summary{cursor:pointer}
+.fn-fat-v{font-family:var(--f-mono,monospace);font-weight:600;margin-left:6px}
+.fn-fat-it .row{justify-content:space-between;border-bottom:1px dotted var(--line);padding:4px 0;font-size:.88rem}
+.fn-fat-pg{gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.fn-fat-pg input,.fn-fat-pg select{width:auto}

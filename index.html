@@ -1186,7 +1186,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
         <div class="field"><label for="fc-saldo">Saldo na data (R$)</label><input id="fc-saldo" inputmode="decimal" placeholder="0,00"></div>
         <div class="field"><label for="fc-data">Data do saldo</label><input type="date" id="fc-data"></div>
       </div>
-      <p class="note">O saldo é o que havia na conta no começo dessa data. Daí para frente o app soma o que entra e tira o que sai. Cartão de crédito: deixe 0 (o saldo negativo é a fatura em aberto).</p>
+      <div class="grid2" id="fc-cc" hidden>
+        <div class="field"><label for="fc-fecha">Dia do fechamento da fatura</label><input id="fc-fecha" inputmode="numeric" placeholder="Ex.: 10"></div>
+        <div class="field"><label for="fc-venc">Dia do vencimento da fatura</label><input id="fc-venc" inputmode="numeric" placeholder="Ex.: 20"></div>
+      </div>
+      <p class="note">O saldo é o que havia na conta no começo dessa data. Daí para frente o app soma o que entra e tira o que sai. Cartão de crédito: deixe o saldo em 0 e informe os dias de fechamento e vencimento da fatura — as compras no cartão viram contas a pagar no vencimento de cada fatura.</p>
       <div class="row"><button class="btn" type="submit" id="fc-salvar">Salvar conta</button><span class="toast" id="fc-toast" role="status"></span></div>
     </form>
     <div id="fn-contas" class="fn-cards"></div>
@@ -1270,6 +1274,15 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
         <label class="nf-chk fn-estopt" id="fn-est-l"><input type="checkbox" id="fn-est"> <span>📦 Lançar também no estoque <small class="note">(defensivos, sementes, adubos…)</small></span></label>
         <p class="note" id="fn-est-n" hidden>Depois de salvar, abre a conferência dos produtos no Estoque (nome, classe, unidade e quantidade de cada item).</p>
       </div>
+      <div class="field fn-cc-box" data-fn="norm" id="fn-cc-box" hidden>
+        <span class="lbl">💳 Cartão de crédito</span>
+        <div class="grid2">
+          <div class="field"><label for="fn-cc">Cartão</label><select id="fn-cc"></select></div>
+          <div class="field"><label for="fn-cc-modo">Pagamento</label><select id="fn-cc-modo"><option value="avista">À vista (1x)</option><option value="parc">Parcelado</option></select></div>
+          <div class="field" id="fn-cc-nf" hidden><label for="fn-cc-n">Em quantas vezes</label><input id="fn-cc-n" inputmode="numeric" value="2"></div>
+        </div>
+        <p class="note" id="fn-cc-st"></p>
+      </div>
       <div class="field" data-fn="norm">
         <div class="row" style="justify-content:space-between"><span class="lbl" id="fn-venc-l">Vencimentos</span><span class="row fn-parc">Parcelas <input id="fn-np" inputmode="numeric" value="1" aria-label="Número de parcelas"> <button type="button" class="link" id="fn-dividir">Dividir</button></span></div>
         <div id="fn-parcs"></div>
@@ -1288,6 +1301,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <label class="nf-chk" id="fn-rec-box" data-fn="norm"><input type="checkbox" id="fn-rec"> Repetir todo mês (salário, internet, luz, consórcio…)</label>
       <div class="row"><button class="btn" type="submit" id="fn-salvar">Salvar</button><span class="toast" id="fn-toast" role="status"></span></div>
     </form>
+    <div id="fn-fat-box"></div>
     <div class="chips" id="fn-filtro"></div>
     <div class="field"><label for="fn-busca">Buscar</label><input id="fn-busca" type="search" placeholder="Fornecedor, produto, nota, descrição…"></div>
     <div id="fn-lista" class="es-lista"></div>

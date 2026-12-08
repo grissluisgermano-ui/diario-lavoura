@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:136,data:"08/12/2026",titulo:"Cartão de crédito com fatura e parcelas",tags:["financeiro","cartão","cartao","fatura","parcelado","contas a pagar"],
+   texto:"O cartão de crédito agora tem o dia de fechamento e o dia de vencimento da fatura (Resumo → Contas → Editar o cartão).\n\nAo lançar uma compra com a forma \"Cartão de crédito\", escolha o cartão e se foi à vista ou parcelado (em quantas vezes). O app calcula em qual fatura cada parcela cai e já lança as parcelas futuras em \"A pagar\", cada uma no vencimento da sua fatura.\n\nEm Contas aparece a caixa \"💳 Faturas do cartão\": cada fatura com as compras dela e o botão \"Pagar a fatura\", que dá baixa em todas de uma vez na conta escolhida.",
+   onde:[{view:"fin_contas",sel:"#fn-fat-box",l:"Financeiro → Contas → Faturas do cartão"},{view:"fin_resumo",l:"Financeiro → Resumo → Contas (cadastro do cartão)"}]},
   {v:135,data:"08/12/2026",titulo:"Mover uma compra para o produto certo",tags:["estoque","entrada","mover","produto errado","nota"],
    texto:"Quando uma compra entrou no produto errado do estoque (ex.: \"Nativo Plus\" lançado dentro do \"Nativo\"), abra o produto, toque em \"Editar\" na entrada e use \"Esta compra é de outro produto? Mover para outro produto\".\n\nDá para escolher um produto que já existe ou cadastrar um novo com o nome certo. A entrada vai junto com a nota, o valor e a ligação com o Financeiro.",
    onde:[{view:"estoque",l:"Estoque → abrir o produto → Entradas → Editar"}]},
