@@ -1,2 +1,2 @@
 /* Versão do app — ao publicar uma mudança, aumente o número e a data (e o CACHE em sw.js). */
-window.APP_VERSAO = { n: 140, data: "09/12/2026" };
+window.APP_VERSAO = { n: 141, data: "09/12/2026" };

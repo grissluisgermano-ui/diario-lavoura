@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="graos-nota.css">
 <link rel="stylesheet" href="anexos.css">
 <link rel="stylesheet" href="colar.css">
+<link rel="stylesheet" href="historico-precos.css">
 <link rel="stylesheet" href="lembretes.css">
 <link rel="stylesheet" href="vinculo.css">
 <link rel="stylesheet" href="mapa.css">
@@ -1424,6 +1425,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="anexo-nota.js"></script>
 <script src="colar.js"></script>
+<script src="historico-precos.js"></script>
 <script>
 let TALHOES=[{n:"Talhão 1",ha:80},{n:"Talhão 2",ha:50},{n:"Talhão 3",ha:62.5},{n:"Talhão 4",ha:50},{n:"Talhão 5",ha:50},{n:"Potreiro",ha:20}];
 const TIPOS={
@@ -2570,6 +2572,7 @@ function renderEstoque(){
     </div>`}
     ${s.usos&&!s.emb?`<div class="note">Usado em ${s.usos} lançamento${s.usos>1?"s":""}${s.semConv?` · ${s.semConv} sem dose em ${e.unidade}/ha, não descontado${s.semConv>1?"s":""}`:""}</div>`:""}
     ${esUsosBox(e)}
+    ${window.phBloco?window.phBloco(e):""}
     <details><summary>Entradas (${(e.entradas||[]).length})</summary>
       ${(e.entradas||[]).map((x,i)=>[x,i]).sort((p,q)=>String(q[0].data||"").localeCompare(String(p[0].data||""))||q[1]-p[1]).map(([x,i])=>x.saida&&window.saiLinha?window.saiLinha(e,x,i):x.colheitaId?`<div class="ent ent-sai"><span>${x.data?brDate(x.data):"–"}</span><span>🌾 ${numP(x.quantidade)} ${e.unidade}</span><span>${Number(x.valorTotal)>0?brl(x.valorTotal):"–"}</span><button type="button" class="link" data-cheabre="${x.colheitaId}|${e.id}">Ver a colheita</button><span class="ent-orig">${esc(x.origem||"Colheita própria")}${x.custoKg>0?` · custo da ${esc(x.cultura||"cultura")} na safra ${safraLab(x.safra)}: ${brl(x.custoKg)}/kg (rateio pela produção)`:" · custo da cultura ainda não lançado"}</span></div>`:`<div class="ent"><span>${x.data?brDate(x.data):"–"}</span><span>${ehEmb(e)?`${num(x.quantidade)} ${esc(embRot(x.emb,Math.abs(x.quantidade)))}${x.lote||x.germ?`<small class="ent-lote">${[x.lote?"lote "+esc(x.lote):"",x.germ?"germ. "+num(x.germ)+"%":""].filter(Boolean).join(" · ")}</small>`:""}`:`${num(x.quantidade)} ${e.unidade}`}</span><span>${Number(x.valorTotal)>0?brl(x.valorTotal):Number(x.valorTotal)<0?"−"+brl(-x.valorTotal):"–"}</span><button type="button" class="link" data-edent="${e.id}:${i}">Editar</button><button type="button" class="link danger" data-rment="${e.id}:${i}">Remover</button>${x.chave?`<button type="button" class="link" data-danfe="${x.chave}">DANFE</button>`:""}${x.juntadoDe?`<span class="ent-orig ent-junt">Veio de ${esc(x.juntadoDe)}${x.qtdOriginal!=null?` (${num(x.qtdOriginal)} ${esc(x.unOriginal||"")})`:""}</span>`:""}${x.devolucao?`<span class="ent-dev">↩️ Devolução${x.refNF?" da NF "+esc(x.refNF):""}</span>`:""}${x.chave&&!x.devolucao&&(e.classe==="Semente"||ehEmb(e))&&window.danfeTem?.(x.chave)?`<button type="button" class="link" data-refaz="${x.chave}">🔁 Refazer pela nota</button>`:""}${anxLinks(x.anexos)}${x.origem||x.nf?`<span class="ent-orig">${[x.origem?"Origem: "+esc(x.origem):"",x.nf?"NF "+esc(x.nf):""].filter(Boolean).join(" · ")}</span>`:""}</div>`).join("")}
     </details>
@@ -5010,9 +5013,9 @@ const RELS=[
    const linhas=es.map(e=>{const s=resumoProd(e);return [e.comercial,e.generico||"",e.classe||"",e.unidade,s.entrou,s.usado,s.saldo,s.programado,s.saldo-s.programado,s.custo??"",s.valorSaldo]});
    return {colunas:[["Produto"],["Princípio ativo"],["Classe"],["Un."],["Entradas","num"],["Usado","num"],["Saldo","num"],["Reservado","num"],["Livre","num"],["Custo médio","brl"],["Valor do saldo","brl"]],linhas,
     totais:{10:linhas.reduce((s,l)=>s+(+l[10]||0),0)},resumo:[["Produtos",es.length],["Sem saldo",linhas.filter(l=>l[6]<=0).length],["Faltando para a programação",linhas.filter(l=>l[8]<0).length]],periodoNA:true}}},
- {id:"compras",nome:"Compras de insumos (entradas no estoque)",desc:"Notas e entradas no estoque, com origem e valor.",filtros:["periodo","classe"],
+ {id:"compras",nome:"Compras de insumos (entradas no estoque)",desc:"Notas e entradas no estoque, com origem e valor.",filtros:["periodo","classe","produto"],
   gerar(F){const linhas=[];
-   for(const e of estoque) if(!F.classe||(e.classe||"")===F.classe) for(const x of e.entradas||[]) if(F.dentro(x.data)) linhas.push([x.data,e.comercial,e.classe||"",x.quantidade,e.unidade,x.valorTotal??"",x.valorTotal&&x.quantidade?x.valorTotal/x.quantidade:"",x.origem||"",x.nf||""]);
+   for(const e of estoque) if((!F.classe||(e.classe||"")===F.classe)&&(!F.produto||e.id===F.produto)) for(const x of e.entradas||[]) if(F.dentro(x.data)) linhas.push([x.data,e.comercial,e.classe||"",x.quantidade,e.unidade,x.valorTotal??"",x.valorTotal&&x.quantidade?x.valorTotal/x.quantidade:"",x.origem||"",x.nf||""]);
    linhas.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
    const porO={}; linhas.forEach(l=>{const k=l[7]||"Sem origem"; porO[k]=(porO[k]||0)+(+l[5]||0)});
    return {colunas:[["Data","data"],["Produto"],["Classe"],["Quantidade","num"],["Un."],["Valor","brl"],["Preço/un.","brl"],["Origem"],["NF"]],linhas,totais:{5:linhas.reduce((s,l)=>s+(+l[5]||0),0)},resumo:Object.entries(porO).map(([k,v])=>[k,brl(v)])}}},
@@ -5090,6 +5093,7 @@ function rlFiltrosHtml(def){
     cultura:`<div class="field"><label for="rl-cult">Cultura</label><select id="rl-cult"><option value="">Todas</option>${[...new Set([...registros.map(regCult),...grMovs().map(m=>m.cultura)].filter(Boolean))].sort().map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>`,
     tipo:`<div class="field"><label for="rl-tp">Tipo</label><select id="rl-tp"><option value="">Todos</option>${Object.entries(TIPOS).filter(([k])=>k!=="chuva").map(([k,t])=>`<option value="${k}">${t.label}</option>`).join("")}</select></div>`,
     situacao:`<div class="field"><label for="rl-sit">Situação</label><select id="rl-sit"><option value="executada">Executadas</option><option value="programada">Programadas</option><option value="">Todas</option></select></div>`,
+    produto:`<div class="field"><label for="rl-prod">Produto</label><select id="rl-prod"><option value="">Todos</option>${estoque.slice().sort((a,b)=>String(a.comercial).localeCompare(String(b.comercial),"pt-BR")).map(e=>`<option value="${esc(e.id)}">${esc(e.comercial)}</option>`).join("")}</select></div>`,
     classe:`<div class="field"><label for="rl-cla">Classe</label><select id="rl-cla"><option value="">Todas</option>${CLASSES.map(c=>`<option>${c}</option>`).join("")}</select></div>`,
     maquina:`<div class="field"><label for="rl-maq">Máquina</label><select id="rl-maq"><option value="">Todas</option>${maquinas.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></div>`,
     nfsit:`<div class="field"><label for="rl-nfsit">Situação da nota</label><select id="rl-nfsit"><option value="">Todas</option><option value="lancada">Lançadas</option><option value="falta">Recebidas, falta lançar</option><option value="ignorada">Ignoradas</option><option value="cancelada">Canceladas</option></select></div>`,
@@ -5107,7 +5111,7 @@ function rlLerFiltros(){
   else if(per==="mes"){const h=todayISO(); de=h.slice(0,8)+"01"; ate=h.slice(0,8)+"31"; rot=`${h.slice(5,7)}/${h.slice(0,4)}`}
   else if(per==="ano"||per==="anoP"){const y=+todayISO().slice(0,4)-(per==="anoP"?1:0); de=`${y}-01-01`; ate=`${y}-12-31`; rot=`Ano ${y}`}
   else if(per==="pers"){de=v("#rl-de"); ate=v("#rl-ate"); rot=`${de?brDate(de):"início"} a ${ate?brDate(ate):"hoje"}`}
-  const F={talhao:v("#rl-talhao"),cult:v("#rl-cult"),tipo:v("#rl-tp"),sit:$("#rl-sit")?v("#rl-sit"):"",classe:v("#rl-cla"),maquina:v("#rl-maq"),titular:v("#rl-tit"),nfsit:v("#rl-nfsit"),nfforn:v("#rl-nfforn"),nfdest:v("#rl-nfdest"),fincat:v("#rl-fcat"),rotPer:rot};
+  const F={talhao:v("#rl-talhao"),cult:v("#rl-cult"),tipo:v("#rl-tp"),sit:$("#rl-sit")?v("#rl-sit"):"",classe:v("#rl-cla"),produto:$("#rl-prod")?v("#rl-prod"):"",maquina:v("#rl-maq"),titular:v("#rl-tit"),nfsit:v("#rl-nfsit"),nfforn:v("#rl-nfforn"),nfdest:v("#rl-nfdest"),fincat:v("#rl-fcat"),rotPer:rot};
   F.dentro=d=>!!d&&(!de||d>=de)&&(!ate||d<=ate);
   F.dentroR=r=>safraF!=null?safraReg(r)===safraF:F.dentro(r.data); // lançamento da lavoura: pela safra a que pertence (manejo antes do plantio entra na safra do plantio)
   F.talhaoOk=r=>!F.talhao||(r.talhoes||[]).includes(F.talhao);

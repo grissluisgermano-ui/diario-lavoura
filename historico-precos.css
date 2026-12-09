@@ -1,0 +1,14 @@
+/* Histórico de preços no cartão do produto (v141) */
+.ph{margin:10px 0;border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 10px;background:var(--surface,#fff)}
+.ph>summary{cursor:pointer;font-weight:600;padding:4px 0}
+.ph>summary .note{font-weight:400}
+.ph-svg{width:100%;height:auto;max-height:220px;display:block;margin:8px 0 2px;color:var(--ink,#222)}
+.ph-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:6px}
+.ph-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.ph-tab{width:100%;border-collapse:collapse;font-size:.9rem;margin:8px 0}
+.ph-tab th,.ph-tab td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line,#e5e5e5);vertical-align:top}
+.ph-tab th{font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#666);font-weight:600}
+.ph-tab td small{display:block;color:var(--muted,#666)}
+.ph-tab .liq{color:#2f6b3a}
+@media (max-width:520px){.ph-lista th:nth-child(3),.ph-lista td:nth-child(3){display:none}}
+.ph-rol{overflow-x:auto}

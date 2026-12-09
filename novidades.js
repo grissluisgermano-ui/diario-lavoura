@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:141,data:"09/12/2026",titulo:"Histórico de preços de cada produto",tags:["preço","histórico","compra","estoque","zapp","contrato","relatório"],
+   texto:"No Estoque, abra um produto: tem a caixa 📈 Histórico de preços, com:\n\n- um gráfico do preço por litro (ou kg) de cada compra ao longo do tempo;\n- por safra: quanto comprou, o menor e o maior preço, e o preço médio (também com o desconto do contrato, quando ele está cadastrado);\n- a lista das compras com data, NF, contrato e preço.\n\nEm Painel → Relatórios → \"Compras de insumos\" agora dá para escolher o Produto, e baixar em PDF ou Excel só as compras dele.",
+   onde:[{view:"estoque",l:"Estoque → abra um produto → Histórico de preços"},{view:"relatorios",sel:"#rl-tipo",l:"Relatórios → Compras de insumos"}]},
   {v:140,data:"09/12/2026",titulo:"Correção: tela branca ao escolher vários XML",tags:["xml","notas","tela branca","carta de correção","lote"],
    texto:"Escolher vários XML de uma vez deixava o app em branco quando junto vinha um arquivo de carta de correção (o que começa com \"CCe\"). Agora esse arquivo é deixado de fora com um aviso, e as notas abrem normalmente para conferir.",
    onde:[{view:"estoque",l:"Estoque → Entrada → Escolher XML"}]},
