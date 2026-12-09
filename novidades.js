@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:146,data:"09/12/2026",titulo:"Safra passada anotada pelas datas",tags:["histórico da área","rotação","safra passada","anotar","trigo","plantio","colheita"],
+   texto:"Em \"Histórico da área\" → \"+ Anotar safra passada\", agora você informa a data do plantio e, se quiser, a da colheita. O app descobre sozinho a safra e a época, e mostra o ciclo em dias.\n\nExemplo: trigo plantado em 20/06/2023 e colhido em 20/11/2023 fica na safra 22/23, inverno, ciclo de 153 dias (a safra conta pela data do plantio, de julho a junho).\n\nSem a data, dá para escolher só a safra, como antes.",
+   onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Histórico da área → + Anotar safra passada"}]},
   {v:145,data:"09/12/2026",titulo:"Editando um lançamento, o tipo não muda mais",tags:["editar","tipo","colheita","plantio","lançar"],
    texto:"Quando um lançamento está aberto para editar (por exemplo um plantio), os outros tipos ficam apagados. Antes, tocar em \"Colheita\" nessa hora transformava o próprio plantio em colheita, e o plantio sumia.\n\nPara lançar uma coisa nova, toque primeiro em \"Cancelar edição\".",
    onde:[{view:"lancar",sel:"#tipos",l:"Lançar → tipos"}]},

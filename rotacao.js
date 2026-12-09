@@ -52,11 +52,12 @@
     for(const x of itens) if(x.talhao===t&&Number.isFinite(Number(x.safra))){
       const ep=Math.max(0,EPOCAS.findIndex(e=>e[0]===x.epoca));
       add(Number(x.safra),{cultura:x.cultura||"Sem cultura",cultivares:x.cultivar?[x.cultivar]:[],area:Number(x.area)||null,prod:Number(x.prod)>0?Number(x.prod):null,
-        cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||""});
+        cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||"",data:x.plantio||null,plantio:x.plantio||null,colheita:x.colheita||null});
     }
     for(const l of m.values()) l.sort((a,b)=>(a.data&&b.data?String(b.data).localeCompare(String(a.data)):0)||b.ep-a.ep); // mais recente primeiro (anotação sem data: pela época)
     return m;
   }
+  const dtc=d=>{const [a,m,dd]=String(d).split("-"); return `${dd}/${m}/${a.slice(2)}`};
   const nomeC=x=>`${esc(x.cultura)}${x.cob?` <small>(cobertura)</small>`:""}`;
 
   // linha discreta no cartão do Painel: as 3 safras antes da atual
@@ -72,7 +73,12 @@
     const cs=[...new Set([...(typeof propCfg!=="undefined"?propCfg.culturas||[]:[]),"Soja","Milho","Trigo","Feijão","Aveia","Cevada","Nabo","Braquiária"])];
     return `<div class="rot-form" data-rotf="${esc(t)}">
       <div class="rot-g">
-        <label>Safra<select class="rot-sy">${anos.map(y=>`<option value="${y}"${(x?Number(x.safra):cur-1)===y?" selected":""}>${safraLab(y)}</option>`).join("")}</select></label>
+        <label>Data do plantio<input class="rot-pl" type="date" value="${esc(x?.plantio||"")}"></label>
+        <label>Data da colheita <small>(opcional)</small><input class="rot-co" type="date" value="${esc(x?.colheita||"")}"></label>
+      </div>
+      <p class="note rot-calc" aria-live="polite"></p>
+      <div class="rot-g">
+        <label>Safra <small class="rot-sya">(pela data do plantio)</small><select class="rot-sy">${anos.map(y=>`<option value="${y}"${(x?Number(x.safra):cur-1)===y?" selected":""}>${safraLab(y)}</option>`).join("")}</select></label>
         <label>Época<select class="rot-ep">${EPOCAS.map(([k,l])=>`<option value="${k}"${(x?.epoca||"verao")===k?" selected":""}>${l}</option>`).join("")}</select></label>
         <label>Cultura<input class="rot-cu" list="rot-dl" value="${esc(x?.cultura||"")}" placeholder="Soja, milho, aveia…"></label>
         <label>Variedade <small>(opcional)</small><input class="rot-cv" value="${esc(x?.cultivar||"")}"></label>
@@ -108,7 +114,7 @@
   window.rotBloco=t=>{
     const h=historico(t), sys=[...h.keys()].sort((a,b)=>b-a), cur=safraDe(todayISO());
     const ed=form&&form.t===t?form:null, xEd=ed?.id?itens.find(i=>i.id===ed.id):null;
-    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
+    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.plantio?` · plantio ${dtc(x.plantio)}${x.colheita?`, colheita ${dtc(x.colheita)} (${Math.round((Date.parse(x.colheita)-Date.parse(x.plantio))/864e5)} dias)`:""}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
     return `<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
       <summary>Histórico da área <small>rotação de culturas${sys.length?` · ${sys.length} safra${sys.length===1?"":"s"}`:""}</small></summary>
       ${sys.length?`<ul class="rot-l">${sys.map(y=>`<li class="rot-sf"><b>${safraLab(y)}${y===cur?" <small>(atual)</small>":""}</b><ul>${h.get(y).map(linha).join("")}</ul></li>`).join("")}</ul>`
@@ -128,6 +134,18 @@
       // ao salvar ou cancelar a edição, volta para a tela do talhão com o histórico e a lista abertos
       window.esVoltaPara?.(()=>{rotAberto.add(t); atvAb.add(k); window.abreTalhao?.(t); setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(d){d.open=true; d.querySelector(`[data-rotatv="${CSS.escape(k)}"]`)?.scrollIntoView({block:"center"})}},80)});
       window.ciFecha?.(); editar(id)});
+    el.querySelectorAll(".rot-form").forEach(f=>{
+      const pl=f.querySelector(".rot-pl"), co=f.querySelector(".rot-co"), sy=f.querySelector(".rot-sy"), ep=f.querySelector(".rot-ep"), cu=f.querySelector(".rot-cu"), out=f.querySelector(".rot-calc");
+      ep.addEventListener("change",()=>{ep.dataset.mexido="1"});
+      const calc=()=>{co.setCustomValidity("");
+        const d=pl.value; sy.disabled=!!d; f.querySelector(".rot-sya").hidden=!d;
+        if(d){const y=safraDe(d); if(!sy.querySelector(`option[value="${y}"]`)) sy.insertAdjacentHTML("beforeend",`<option value="${y}">${safraLab(y)}</option>`); sy.value=String(y);
+          if(!ep.dataset.mexido) ep.value=COB.test(sem(cu.value))?"cobertura":EPOCAS[epocaDe(d)][0]}
+        const dias=d&&co.value?Math.round((Date.parse(co.value)-Date.parse(d))/864e5):null;
+        out.innerHTML=d?`Safra <b>${safraLab(Number(sy.value))}</b> · ${esc(EPOCAS.find(e=>e[0]===ep.value)?.[1]||"")}${dias!=null?(dias>=0?` · ciclo de <b>${dias} dias</b>`:` · <span class="falta">a colheita está antes do plantio</span>`):""}`:"Sem a data do plantio, escolha a safra abaixo.";
+      };
+      [pl,co,cu].forEach(i=>i.addEventListener("input",calc)); ep.addEventListener("change",calc); calc();
+    });
     el.querySelectorAll("[data-rotx]").forEach(b=>b.onclick=()=>{form=null; redesenha()});
     el.querySelectorAll("[data-rotdel]").forEach(b=>b.onclick=async()=>{
       if(!b.dataset.conf){b.dataset.conf=1; b.textContent="Toque de novo para excluir"; return}
@@ -137,7 +155,9 @@
     el.querySelectorAll("[data-rotok]").forEach(b=>b.onclick=async()=>{
       const f=b.closest(".rot-form"), g=s=>f.querySelector(s).value.trim(), t=f.dataset.rotf;
       const cu=g(".rot-cu"); if(!cu){f.querySelector(".rot-cu").focus(); f.querySelector(".rot-cu").setCustomValidity("Informe a cultura."); f.querySelector(".rot-cu").reportValidity(); return}
-      const x={id:form?.id||("r"+Date.now().toString(36)),talhao:t,safra:Number(g(".rot-sy")),epoca:g(".rot-ep"),cultura:cu[0].toUpperCase()+cu.slice(1),cultivar:g(".rot-cv"),
+      const pl=g(".rot-pl"), co=g(".rot-co");
+      if(pl&&co&&co<pl){const c=f.querySelector(".rot-co"); c.setCustomValidity("A colheita é antes do plantio."); c.reportValidity(); return}
+      const x={id:form?.id||("r"+Date.now().toString(36)),talhao:t,safra:pl?safraDe(pl):Number(g(".rot-sy")),epoca:g(".rot-ep"),...(pl?{plantio:pl}:{}),...(co?{colheita:co}:{}),cultura:cu[0].toUpperCase()+cu.slice(1),cultivar:g(".rot-cv"),
         area:Number(g(".rot-ar").replace(",","."))||null,prod:Number(g(".rot-pr").replace(",","."))||null,obs:g(".rot-ob"),em:new Date().toISOString()};
       const novos=form?.id?itens.map(i=>i.id===x.id?x:i):[...itens,x];
       b.disabled=true; form=null;
