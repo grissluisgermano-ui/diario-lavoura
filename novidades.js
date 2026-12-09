@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:145,data:"09/12/2026",titulo:"Editando um lançamento, o tipo não muda mais",tags:["editar","tipo","colheita","plantio","lançar"],
+   texto:"Quando um lançamento está aberto para editar (por exemplo um plantio), os outros tipos ficam apagados. Antes, tocar em \"Colheita\" nessa hora transformava o próprio plantio em colheita, e o plantio sumia.\n\nPara lançar uma coisa nova, toque primeiro em \"Cancelar edição\".",
+   onde:[{view:"lancar",sel:"#tipos",l:"Lançar → tipos"}]},
   {v:144,data:"09/12/2026",titulo:"Ordem dos descontos e romaneios por data",tags:["romaneio","colheita","desconto","ordem","cascata","depósito","alfa"],
    texto:"Cada depósito faz a classificação numa ordem diferente. Agora, na classificação do romaneio, as setinhas ▲▼ ao lado de cada desconto (impureza, umidade…) mudam a ordem, para ficar igual ao papel do romaneio.\n\nA ordem fica guardada para aquele depósito: o próximo romaneio da Alfa, por exemplo, já abre na mesma ordem.\n\nNo cálculo em cascata, a ordem muda quanto sai em cada desconto, mas o peso líquido final fica o mesmo.\n\nOs romaneios de uma colheita agora ficam sempre em ordem de data (e hora), não importa em que ordem foram digitados: no formulário, no Histórico e na planilha.",
    onde:[{view:"lancar",l:"Lançar → Colheita → romaneio → Peso bruto e descontos"}]},
