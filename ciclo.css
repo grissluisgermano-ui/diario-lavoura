@@ -88,3 +88,14 @@ body.ct-aberto{overflow:hidden}
 .ci-desf{display:block;margin-top:4px;font-size:.8rem}
 /* lavoura do lançamento na tela do talhão (Tudo) */
 .ct-parte{font-size:.78rem;font-weight:600;color:var(--verde,#2e6b34);margin:.5rem 0 -.2rem .2rem}
+/* atividades de uma lavoura passada no Histórico da área (v142) */
+.rot-atv{list-style:none;margin:6px 0 10px;padding:0;border-left:3px solid var(--line,#ddd)}
+.rot-atv li{margin:0}
+.rot-atv-b{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line,#e5e5e5);padding:8px 8px 8px 10px;cursor:pointer;color:inherit;font:inherit}
+.rot-atv-b:hover{background:var(--sunk,#f3f3f3)}
+.rot-atv-d{min-width:78px;color:var(--muted,#666);font-variant-numeric:tabular-nums}
+.rot-atv-t{flex:1}
+.rot-atv-t small{display:block;color:var(--muted,#666)}
+.rot-atv-t .rot-prog{display:inline;color:#b3261e}
+.rot-atv-e{color:var(--accent,#2f6b3a);white-space:nowrap;font-size:.9rem}
+.rot-atv-v{margin:4px 0 8px 10px}

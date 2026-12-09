@@ -2605,6 +2605,7 @@ function renderEstoque(){
 // excluir algo que pode estar ligado a outra parte do app (ligacoes.js pergunta o que fazer com o resto)
 function ligOu(b,tipo,arg,fn){ if(window.ligDel) window.ligDel(tipo,arg,b,fn); else confirmar(b,"Confirmar exclusão",fn) }
 window.esVoltaPara=id=>{esVolta=id};
+const voltaDe=v=>typeof v==="function"?v():esAbrir(v); // esVolta: id de produto (volta ao Estoque) ou função (ex.: volta à tela do talhão)
 /* abre o Editar produto (e, se vier, já escolhe o produto para juntar) */
 window.esEditar=(id,alvo)=>{show("estoque"); try{esAba("produtos")}catch{} esAbertos.add(id); esEdit=id; renderEstoque();
   setTimeout(()=>{const f=document.querySelector(`.pe-form[data-pe="${id}"]`); if(!f) return; f.scrollIntoView({block:"center"});
@@ -2794,9 +2795,9 @@ $("#del-edit").onclick=async()=>{const b=$("#del-edit"), id=editing; if(!id) ret
   if(!b.dataset.armed){b.dataset.armed="1"; b.textContent="Toque de novo para excluir"; setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed; b.textContent="Excluir este lançamento"}},4000); return}
   const r=registros.find(x=>x.id===id);
   try{await col.doc(id).delete(); for(const f of r?.fotos||[]) assets?.delete(f).catch(()=>{})}catch(e){window.errosApp?.reg("excluir",e); b.textContent="Falhou, tente de novo"; delete b.dataset.armed; return}
-  resetForm(); if(esVolta){const v=esVolta; esVolta=null; esAbrir(v)} else show("historico");
+  resetForm(); if(esVolta){const v=esVolta; esVolta=null; voltaDe(v)} else show("historico");
 };
-$("#cancel-edit").onclick=()=>{resetForm(); if(esVolta){const v=esVolta; esVolta=null; esAbrir(v)}};
+$("#cancel-edit").onclick=()=>{resetForm(); if(esVolta){const v=esVolta; esVolta=null; voltaDe(v)}};
 
 /* ---------- Fotos ---------- */
 let assets=null, fotosForm=[], novasFotos=new Set(), enviando=0;
@@ -2936,11 +2937,11 @@ $("#view-lancar").addEventListener("submit",async e=>{
       for(const d of ds.slice(1)) await col.add(d);
       novasFotos.clear(); const voltaEs=esVolta; resetForm(); if(!old){$("#f-data").value=data; fimNota()}
       flash(`Salvo em ${ds.length} lançamentos: ${plano.map(pecaTxt).join(" · ")}.`); window.ponte?.aviso?.(`Lançamento dividido em ${ds.length}: um para cada talhão/lavoura.`,true);
-      if(voltaEs){esVolta=null; esAbrir(voltaEs)}
+      if(voltaEs){esVolta=null; voltaDe(voltaEs)}
     }
     else if(editing){const old=registros.find(r=>r.id===editing); body.criadoEm=old?.criadoEm||new Date().toISOString(); await col.doc(editing).set(body);
       novasFotos.clear(); for(const id of (old?.fotos||[])) if(!body.fotos.includes(id)) assets?.delete(id).catch(()=>{});
-      resetForm(); flash("Registro atualizado."); if(esVolta){const v=esVolta; esVolta=null; esAbrir(v); window.ponte?.aviso?.("Registro atualizado. O saldo do produto já foi recalculado.",true)}}
+      resetForm(); flash("Registro atualizado."); if(esVolta){const v=esVolta; esVolta=null; voltaDe(v); window.ponte?.aviso?.(typeof v==="function"?"Registro atualizado.":"Registro atualizado. O saldo do produto já foi recalculado.",true)}}
     else{body.criadoEm=new Date().toISOString(); await col.add(body); novasFotos.clear(); const keepDate=data; resetForm(); $("#f-data").value=keepDate; fimNota(); flash("Registro salvo.")}
   }catch(err){flash(err?.code==="quota_exceeded"?"Limite de registros atingido.":"Não foi possível salvar. Tente de novo.")}
   finally{$("#salvar").disabled=false}

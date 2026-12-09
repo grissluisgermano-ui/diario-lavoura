@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:142,data:"09/12/2026",titulo:"Atividades das safras passadas no Histórico da área",tags:["histórico da área","rotação","safra passada","editar","atividades","talhão"],
+   texto:"Na tela do talhão, em \"Histórico da área\", cada cultura tem agora o link \"atividades\": abre a lista de tudo o que foi feito naquela lavoura, naquele talhão (plantio, aplicações, adubações, colheita…), da mais recente para a mais antiga.\n\nTocar numa atividade abre para editar. Ao salvar ou cancelar, o app volta para o talhão, com a lista aberta onde você estava.\n\nAs culturas de cada safra também aparecem agora em ordem de data, da mais recente para a mais antiga.",
+   onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Histórico da área"}]},
   {v:141,data:"09/12/2026",titulo:"Histórico de preços de cada produto",tags:["preço","histórico","compra","estoque","zapp","contrato","relatório"],
    texto:"No Estoque, abra um produto: tem a caixa 📈 Histórico de preços, com:\n\n- um gráfico do preço por litro (ou kg) de cada compra ao longo do tempo;\n- por safra: quanto comprou, o menor e o maior preço, e o preço médio (também com o desconto do contrato, quando ele está cadastrado);\n- a lista das compras com data, NF, contrato e preço.\n\nEm Painel → Relatórios → \"Compras de insumos\" agora dá para escolher o Produto, e baixar em PDF ou Excel só as compras dele.",
    onde:[{view:"estoque",l:"Estoque → abra um produto → Histórico de preços"},{view:"relatorios",sel:"#rl-tipo",l:"Relatórios → Compras de insumos"}]},

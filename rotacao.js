@@ -54,7 +54,7 @@
       add(Number(x.safra),{cultura:x.cultura||"Sem cultura",cultivares:x.cultivar?[x.cultivar]:[],area:Number(x.area)||null,prod:Number(x.prod)>0?Number(x.prod):null,
         cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||""});
     }
-    for(const l of m.values()) l.sort((a,b)=>a.ep-b.ep||String(a.data||"").localeCompare(String(b.data||"")));
+    for(const l of m.values()) l.sort((a,b)=>(a.data&&b.data?String(b.data).localeCompare(String(a.data)):0)||b.ep-a.ep); // mais recente primeiro (anotação sem data: pela época)
     return m;
   }
   const nomeC=x=>`${esc(x.cultura)}${x.cob?` <small>(cobertura)</small>`:""}`;
@@ -85,11 +85,30 @@
     </div>`;
   }
 
+  // atividades de uma lavoura passada (v142): as mesmas do "Resultado da lavoura", só as deste talhão; tocar = Editar e voltar para cá
+  const atvAb=new Set();
+  const atvK=x=>window.rlIdDe?window.rlIdDe(x.cultura,x.sy):x.cultura+"_"+x.sy;
+  function atvDe(t,x){
+    const L=window.rlLista?.().find(M=>M.id===atvK(x)); if(!L) return [];
+    let c=null; try{c=window.rlCalcula(L)}catch(e){console.warn("rot atividades",e); return []}
+    return (c?.ativ||[]).filter(a=>(a.r.talhoes||[]).includes(t)).map(a=>a.r).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  }
+  const atvBt=(t,x)=>{const k=t+"|"+atvK(x); return ` <button type="button" class="link rot-ed" data-rotatv="${esc(k)}" aria-expanded="${atvAb.has(k)}">${atvAb.has(k)?"fechar atividades":"atividades"}</button>`};
+  function atvLista(t,x){
+    const rs=atvDe(t,x);
+    if(!rs.length) return `<p class="note rot-atv-v">Nenhuma atividade desta lavoura lançada no ${esc(t)}.</p>`;
+    const dt=d=>d?d.split("-").reverse().join("/"):"";
+    const prods=r=>(r.campos?.produtos||[]).map(p=>p.nome).filter(Boolean);
+    return `<ul class="rot-atv">${rs.map(r=>{const pr=prods(r), tl=(typeof TIPOS!=="undefined"&&TIPOS[r.tipo]?.label)||r.tipo;
+      return `<li><button type="button" class="rot-atv-b" data-rotedit="${esc(r.id)}" data-rott2="${esc(t)}" data-rotk="${esc(t+"|"+atvK(x))}">
+        <span class="rot-atv-d">${dt(r.data)}</span><span class="rot-atv-t"><b>${esc(tl)}${r.nome?` · ${esc(r.nome)}`:""}</b>${r.situacao==="programada"?` <small class="rot-prog">programada</small>`:""}${pr.length?`<small>${esc(pr.slice(0,4).join(", "))}${pr.length>4?` e mais ${pr.length-4}`:""}</small>`:""}</span><span class="rot-atv-e">Editar ›</span></button></li>`}).join("")}</ul>`;
+  }
+
   // caixa na tela do talhão
   window.rotBloco=t=>{
     const h=historico(t), sys=[...h.keys()].sort((a,b)=>b-a), cur=safraDe(todayISO());
     const ed=form&&form.t===t?form:null, xEd=ed?.id?itens.find(i=>i.id===ed.id):null;
-    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}</span></li>`;
+    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
     return `<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
       <summary>Histórico da área <small>rotação de culturas${sys.length?` · ${sys.length} safra${sys.length===1?"":"s"}`:""}</small></summary>
       ${sys.length?`<ul class="rot-l">${sys.map(y=>`<li class="rot-sf"><b>${safraLab(y)}${y===cur?" <small>(atual)</small>":""}</b><ul>${h.get(y).map(linha).join("")}</ul></li>`).join("")}</ul>`
@@ -104,6 +123,11 @@
     el.querySelectorAll("[data-rotnova]").forEach(b=>b.onclick=()=>{form={t:b.dataset.rotnova,id:null}; rotAberto.add(form.t); redesenha(); el.querySelector(".rot-cu")?.focus()});
     el.querySelectorAll("[data-roted]").forEach(b=>b.onclick=()=>{const x=itens.find(i=>i.id===b.dataset.roted); if(!x) return; form={t:x.talhao,id:x.id}; redesenha()});
     el.querySelectorAll("[data-rlab]").forEach(b=>b.onclick=()=>window.rlAbre?.(b.dataset.rlab));
+    el.querySelectorAll("[data-rotatv]").forEach(b=>b.onclick=()=>{const k=b.dataset.rotatv; atvAb.has(k)?atvAb.delete(k):atvAb.add(k); redesenha()});
+    el.querySelectorAll("[data-rotedit]").forEach(b=>b.onclick=()=>{const id=b.dataset.rotedit, t=b.dataset.rott2, k=b.dataset.rotk;
+      // ao salvar ou cancelar a edição, volta para a tela do talhão com o histórico e a lista abertos
+      window.esVoltaPara?.(()=>{rotAberto.add(t); atvAb.add(k); window.abreTalhao?.(t); setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(d){d.open=true; d.querySelector(`[data-rotatv="${CSS.escape(k)}"]`)?.scrollIntoView({block:"center"})}},80)});
+      window.ciFecha?.(); editar(id)});
     el.querySelectorAll("[data-rotx]").forEach(b=>b.onclick=()=>{form=null; redesenha()});
     el.querySelectorAll("[data-rotdel]").forEach(b=>b.onclick=async()=>{
       if(!b.dataset.conf){b.dataset.conf=1; b.textContent="Toque de novo para excluir"; return}
