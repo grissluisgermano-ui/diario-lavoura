@@ -184,7 +184,7 @@
     const d0=`${sy0}-07-01`, d1=`${sy1+1}-07-01`, tot=(Date.parse(d1)-Date.parse(d0))/864e5;
     const cw=Math.max(260,sc.clientWidth||340), nS=sy1-sy0+1, vis=ltZoom==="tudo"?nS:Math.min(nS,Number(ltZoom));
     const ppd=cw/(vis*365.25), W=Math.round(tot*ppd), X=d=>Math.round((Date.parse(d)-Date.parse(d0))/864e5*ppd*10)/10;
-    const TOP=22, LH=30, BH=22, CAB=geral?20:0, sel=ltSel.get(sk);
+    const TOP=22, LH=38, BH=30, CAB=geral?20:0, sel=ltSel.get(sk);
     // altura de cada bloco (talhão)
     let y0=TOP; for(const B of blocos){B.y=y0; y0+=CAB+B.lanes*LH+(geral?6:0)} const H=y0+18;
     let g="";
@@ -201,14 +201,17 @@
     }
     for(const x of its){
       const B=blocos.find(o=>o.t===x.t), a=X(x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=B.y+CAB+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.kk;
-      const w=b-a, lab=`${x.cultura}${x.prod?` ${num(Math.round(x.prod))} sc/ha`:""}`, lab0=x.cultura, cabe=s=>s.length*6.3+10+(x.tipo==="campo"?12:0)<=w;
+      const w=b-a, pv=x.prod?num(Math.round(x.prod*10)/10):"", cabe=(t,px=6.3)=>t.length*px+10+(x.tipo==="campo"?12:0)<=w;
       g+=`<g class="lt-bar${on?" on":""}" data-ltk="${esc(x.kk)}" tabindex="0" role="button" aria-label="${esc(x.t+": "+x.cultura+" "+brDate(x.pl))}">`;
       if(p>a) g+=`<rect x="${a}" y="${y}" width="${p-a}" height="${BH}" rx="5" fill="${c}" opacity=".35"/>`;
       g+=`<rect x="${p}" y="${y}" width="${b-p}" height="${BH}" rx="5" fill="${c}"${x.aprox?` opacity=".6" stroke="${c}" stroke-dasharray="4 3" stroke-width="1.5"`:""}/>`;
-      if(x.tipo==="campo") g+=`<text x="${b-3}" y="${y+16}" class="lt-tx" text-anchor="end">▸</text>`;
+      if(x.tipo==="campo") g+=`<text x="${b-3}" y="${y+19}" class="lt-tx" text-anchor="end">▸</text>`;
       if(on) g+=`<rect x="${a-2}" y="${y-2}" width="${w+4}" height="${BH+4}" rx="7" class="lt-on"/>`;
-      const txt=cabe(lab)?lab:cabe(lab0)?lab0:w>=26?lab0.slice(0,3):"";
-      if(txt) g+=`<text x="${a+5}" y="${y+15}" class="lt-tx">${esc(txt)}</text>`;
+      // v150: produtividade sempre que couber (2ª linha); a cultura também aparece pela cor (legenda)
+      const nome=cabe(x.cultura,5.6)?x.cultura:w>=24?x.cultura.slice(0,3):"";
+      const prodT=!pv?"":cabe(pv+" sc/ha",6.6)?pv+" sc/ha":cabe(pv+" sc",6.6)?pv+" sc":cabe(pv,6.6)?pv:w>=18?num(Math.round(x.prod)):"";
+      if(prodT){ if(nome) g+=`<text x="${a+5}" y="${y+12}" class="lt-tx lt-tx1">${esc(nome)}</text>`; g+=`<text x="${a+5}" y="${y+(nome?25:20)}" class="lt-tx lt-tx2">${esc(prodT)}</text>`}
+      else if(nome) g+=`<text x="${a+5}" y="${y+19}" class="lt-tx">${esc(nome)}</text>`;
       g+=`</g>`;
     }
     const xh=X(hoje); g+=`<line x1="${xh}" x2="${xh}" y1="${TOP-4}" y2="${H-14}" class="lt-hoje"/><text x="${xh+3}" y="${TOP+2}" class="lt-hj">hoje</text>`;

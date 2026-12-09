@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:150,data:"09/12/2026",titulo:"Produtividade na linha do tempo e campo de número que mudava sozinho",tags:["linha do tempo","produtividade","área","número","rolar","mouse"],
+   texto:"- Na Linha do tempo, cada barra mostra a produtividade (sc/ha) logo abaixo do nome da cultura. Quando a barra é estreita, aparece só o número; a cultura dá para saber pela cor.\n- Correção: no computador, rolar a página com o mouse ou o trackpad em cima de um campo de número que estava com o cursor dentro mudava o valor (30 ha virava 29,5 ha). Agora a página rola e o número fica como você digitou. Vale para todos os campos de número do app.\n\nConfira as anotações e lançamentos que você editou no computador hoje: algum número pode ter mudado assim.",
+   onde:[{view:"linhatempo",sel:"#lt-geral",l:"Painel → Linha do tempo"}]},
   {v:149,data:"09/12/2026",titulo:"Linha do tempo de todos os talhões no Painel",tags:["linha do tempo","talhões","safras","rotação","painel","zoom"],
    texto:"O Painel tem uma aba nova, \"Linha do tempo\", ao lado de Relatórios e Documentos. Ela mostra todos os talhões, um embaixo do outro, com as culturas de cada safra no mesmo calendário.\n\n- Zoom: Tudo, 5 safras, 2 safras ou 1 safra (arraste para o lado).\n- Os botões dos talhões escondem ou mostram cada um (\"Todos\" volta a mostrar todos).\n- Toque numa barra para ver os detalhes, com \"Abrir o talhão\", \"Ver atividades\" e \"Resultado da lavoura\".\n\nA linha do tempo de um talhão só continua na tela do talhão.",
    onde:[{view:"linhatempo",sel:"#lt-geral",l:"Painel → Linha do tempo"}]},

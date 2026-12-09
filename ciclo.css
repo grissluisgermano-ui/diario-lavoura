@@ -136,3 +136,5 @@ body.ct-aberto{overflow:hidden}
 .lt-fts{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .lt-ft{font-size:12px;padding:3px 10px}
 .lt-geral .lt-scroll{max-height:none}
+.lt-tx1{font-size:10px;font-weight:600}
+.lt-tx2{font-size:12px;font-weight:800}

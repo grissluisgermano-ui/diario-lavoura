@@ -1499,6 +1499,9 @@ const prodTxt=p=>p.nome+((p.embs||[]).length?` (${embsTxt(p)})`:"")+(temDose(p)?
 const $=s=>document.querySelector(s);
 /* XML de nota: alguns arquivos (principalmente os que chegam por e-mail) começam com uma marca invisível (BOM) ou linha em branco
    antes de <?xml, e aí o navegador não consegue ler. Limpa antes de ler, em qualquer lugar do app. */
+// v150: rolar a página com o mouse/trackpad em cima de um campo numérico com o cursor dentro mudava o número
+// (30 ha virava 29,5 ha sem ninguém digitar). Ao rolar sobre ele, o campo perde o cursor e a página rola normalmente.
+document.addEventListener("wheel",e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==="number"&&document.activeElement===t) t.blur()},{passive:true,capture:true});
 {const p0=DOMParser.prototype.parseFromString; DOMParser.prototype.parseFromString=function(s,t){
   if(typeof s==="string"&&/xml/.test(t)){const i=s.indexOf("<"); if(i>0) s=s.slice(i)} return p0.call(this,s,t)}}
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
