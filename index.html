@@ -1053,6 +1053,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   </section>
 
   <!-- BENFEITORIAS -->
+  <section class="panel" id="view-linhatempo" hidden>
+    <h2>Linha do tempo</h2>
+    <p class="note">O que foi plantado em cada talhão, safra por safra: do plantio até a colheita. Use o zoom para ver tudo de longe ou uma safra de perto.</p>
+    <div id="lt-geral" class="lt-geral"></div>
+  </section>
   <section class="panel" id="view-documentos" hidden>
     <h2>Documentos</h2>
     <p class="note">Receitas, planejamentos de aplicação, recomendações do agrônomo, análises e outros papéis da lavoura, por cultura e safra. Tire a foto do papel ou escolha o PDF. Os papéis dos contratos (Financeiro → Contratos e pedidos) também aparecem aqui.</p>
@@ -1515,8 +1520,8 @@ const regAnx=typeof anxCampo==="function"&&document.getElementById("f-anx")?anxC
 let db=null, col=null, registros=[], tipo="plantio", talhoesSel=new Set(), editing=null;
 
 /* ---------- Tabs ---------- */
-const GRUPOS={chuvas:{l:"Chuvas",v:["chuvas"],oculto:true},painel:{l:"Painel",v:["painel","relatorios","mapa","documentos"]},lavoura:{l:"Lavoura",v:["lancar","programacao","estoque","graos","historico"]},estrutura:{l:"Estrutura",v:["maquinas","diesel","benfeitorias","regulagens"]},financeiro:{l:"Financeiro",v:["fin_resumo","fin_contas","fin_caixa","fin_safra"]},notas:{l:"Lembretes",v:["lembretes","notas"]},perguntar:{l:"Perguntar",v:["perguntar"]}};
-const NOMES={painel:"Painel",relatorios:"Relatórios",mapa:"Mapa",documentos:"Documentos",lancar:"Lançar",programacao:"Programação",chuvas:"Chuvas",estoque:"Estoque",graos:"Grãos",historico:"Histórico",maquinas:"Máquinas",diesel:"Abastecimento",regulagens:"Regulagens",benfeitorias:"Benfeitorias",notas:"Anotações",lembretes:"Lembretes",perguntar:"Perguntar",fin_resumo:"Resumo",fin_contas:"Contas",fin_caixa:"Livro caixa",fin_safra:"Resultado"};
+const GRUPOS={chuvas:{l:"Chuvas",v:["chuvas"],oculto:true},painel:{l:"Painel",v:["painel","linhatempo","relatorios","mapa","documentos"]},lavoura:{l:"Lavoura",v:["lancar","programacao","estoque","graos","historico"]},estrutura:{l:"Estrutura",v:["maquinas","diesel","benfeitorias","regulagens"]},financeiro:{l:"Financeiro",v:["fin_resumo","fin_contas","fin_caixa","fin_safra"]},notas:{l:"Lembretes",v:["lembretes","notas"]},perguntar:{l:"Perguntar",v:["perguntar"]}};
+const NOMES={painel:"Painel",linhatempo:"Linha do tempo",relatorios:"Relatórios",mapa:"Mapa",documentos:"Documentos",lancar:"Lançar",programacao:"Programação",chuvas:"Chuvas",estoque:"Estoque",graos:"Grãos",historico:"Histórico",maquinas:"Máquinas",diesel:"Abastecimento",regulagens:"Regulagens",benfeitorias:"Benfeitorias",notas:"Anotações",lembretes:"Lembretes",perguntar:"Perguntar",fin_resumo:"Resumo",fin_contas:"Contas",fin_caixa:"Livro caixa",fin_safra:"Resultado"};
 const VIEWS=Object.values(GRUPOS).flatMap(g=>g.v);
 const ultimaDoGrupo={};
 function show(view){

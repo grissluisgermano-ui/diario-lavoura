@@ -171,29 +171,38 @@
       <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada · ▸ = ainda no campo.</p>
     </details>`;
   }
-  function ltDesenha(box,t){
-    const {itens:its,lanes}=ltItens(t), sc=box.querySelector(".lt-scroll"), alvo=box.querySelector(".lt-svg");
-    if(!its.length||!sc) return;
+  // desenha um talhão (tela do talhão) ou vários (Painel → Linha do tempo) no mesmo eixo de datas
+  function ltDesenha(box,ts){
+    ts=Array.isArray(ts)?ts:[ts];
+    const geral=ts.length>1||box.dataset.ltgeral==="1", sk=geral?"__geral":ts[0];
+    const blocos=ts.map(t=>({t,...ltItens(t)})).filter(B=>B.itens.length);
+    const sc=box.querySelector(".lt-scroll"), alvo=box.querySelector(".lt-svg");
+    if(!sc) return;
+    const its=blocos.flatMap(B=>B.itens.map(x=>({...x,t:B.t,kk:B.t+"#"+x.k})));
+    if(!its.length){alvo.innerHTML=`<p class="note" style="padding:10px">Nenhuma cultura lançada ou anotada ainda.</p>`; return}
     const hoje=todayISO(), sy0=Math.min(...its.map(x=>safraDe(x.ini))), sy1=Math.max(safraDe(hoje),...its.map(x=>safraDe(x.fim)));
     const d0=`${sy0}-07-01`, d1=`${sy1+1}-07-01`, tot=(Date.parse(d1)-Date.parse(d0))/864e5;
     const cw=Math.max(260,sc.clientWidth||340), nS=sy1-sy0+1, vis=ltZoom==="tudo"?nS:Math.min(nS,Number(ltZoom));
     const ppd=cw/(vis*365.25), W=Math.round(tot*ppd), X=d=>Math.round((Date.parse(d)-Date.parse(d0))/864e5*ppd*10)/10;
-    const TOP=22, LH=30, BH=22, H=TOP+lanes*LH+20, sel=ltSel.get(t);
+    const TOP=22, LH=30, BH=22, CAB=geral?20:0, sel=ltSel.get(sk);
+    // altura de cada bloco (talhão)
+    let y0=TOP; for(const B of blocos){B.y=y0; y0+=CAB+B.lanes*LH+(geral?6:0)} const H=y0+18;
     let g="";
-    // faixas das safras
     for(let y=sy0;y<=sy1;y++){const a=X(`${y}-07-01`), b=X(`${y+1}-07-01`), w=b-a;
       g+=`<rect x="${a}" y="0" width="${w}" height="${H}" class="${(y-sy0)%2?"lt-fx2":"lt-fx"}"/><line x1="${a}" x2="${a}" y1="0" y2="${H}" class="lt-sep"/>`;
       g+=ltZoom==="tudo"?`<text x="${a+w/2}" y="15" class="lt-sy" text-anchor="middle">${w>84?"Safra ":""}${safraLab(y)}</text>`:`<text x="${a+6}" y="15" class="lt-sy">${w>84?"Safra ":""}${safraLab(y)}</text>`;
-      // meses (zoom de perto) ou só o ano (de longe)
       for(let m=0;m<12;m++){const mm=(m+6)%12+1, yy=mm>=7?y:y+1, d=`${yy}-${String(mm).padStart(2,"0")}-01`, x=X(d);
         if(ppd*30>=12){g+=`<text x="${x+ppd*15}" y="${H-5}" class="lt-m" text-anchor="middle">${"JFMAMJJASOND"[mm-1]}</text>`; if(m) g+=`<line x1="${x}" x2="${x}" y1="${TOP}" y2="${H-16}" class="lt-mt"/>`}
         else if(mm===1&&ppd*365>=60) g+=`<text x="${x}" y="${H-5}" class="lt-m" text-anchor="middle">${yy}</text>`}
     }
-    // barras
+    if(geral) for(const B of blocos){
+      if(B!==blocos[0]) g+=`<line x1="0" x2="${W}" y1="${B.y-3}" y2="${B.y-3}" class="lt-div"/>`;
+      g+=`<text x="6" y="${B.y+14}" class="lt-tn">${esc(B.t)} <tspan class="lt-tha">${num(haDe(B.t))} ha</tspan></text>`;
+    }
     for(const x of its){
-      const a=X(x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=TOP+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.k;
+      const B=blocos.find(o=>o.t===x.t), a=X(x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=B.y+CAB+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.kk;
       const w=b-a, lab=`${x.cultura}${x.prod?` ${num(Math.round(x.prod))} sc/ha`:""}`, lab0=x.cultura, cabe=s=>s.length*6.3+10+(x.tipo==="campo"?12:0)<=w;
-      g+=`<g class="lt-bar${on?" on":""}" data-ltk="${esc(x.k)}" tabindex="0" role="button" aria-label="${esc(x.cultura+" "+brDate(x.pl))}">`;
+      g+=`<g class="lt-bar${on?" on":""}" data-ltk="${esc(x.kk)}" tabindex="0" role="button" aria-label="${esc(x.t+": "+x.cultura+" "+brDate(x.pl))}">`;
       if(p>a) g+=`<rect x="${a}" y="${y}" width="${p-a}" height="${BH}" rx="5" fill="${c}" opacity=".35"/>`;
       g+=`<rect x="${p}" y="${y}" width="${b-p}" height="${BH}" rx="5" fill="${c}"${x.aprox?` opacity=".6" stroke="${c}" stroke-dasharray="4 3" stroke-width="1.5"`:""}/>`;
       if(x.tipo==="campo") g+=`<text x="${b-3}" y="${y+16}" class="lt-tx" text-anchor="end">▸</text>`;
@@ -204,29 +213,35 @@
     }
     const xh=X(hoje); g+=`<line x1="${xh}" x2="${xh}" y1="${TOP-4}" y2="${H-14}" class="lt-hoje"/><text x="${xh+3}" y="${TOP+2}" class="lt-hj">hoje</text>`;
     alvo.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
-    // posição: a que estava (mesmo zoom) ou o fim (o mais recente)
-    const ks=t+"|"+ltZoom; sc.scrollLeft=ltScroll.has(ks)?ltScroll.get(ks):Math.max(0,xh-cw*.85);
-    sc.onscroll=()=>ltScroll.set(ks,sc.scrollLeft);
-    alvo.querySelectorAll("[data-ltk]").forEach(gEl=>{const f=()=>{const k=gEl.dataset.ltk; ltSel.get(t)===k?ltSel.delete(t):ltSel.set(t,k); const y=sc.scrollLeft; ltDesenha(box,t); sc.scrollLeft=y};
+    // nome do talhão acompanha a rolagem (fica sempre à esquerda)
+    const nomes=[...alvo.querySelectorAll(".lt-tn")], fixa=()=>nomes.forEach(n=>n.setAttribute("x",sc.scrollLeft+6));
+    const ks=sk+"|"+ltZoom; sc.scrollLeft=ltScroll.has(ks)?ltScroll.get(ks):Math.max(0,xh-cw*.85); fixa();
+    sc.onscroll=()=>{ltScroll.set(ks,sc.scrollLeft); fixa()};
+    alvo.querySelectorAll("[data-ltk]").forEach(gEl=>{const f=()=>{const k=gEl.dataset.ltk; ltSel.get(sk)===k?ltSel.delete(sk):ltSel.set(sk,k); const yv=sc.scrollLeft; ltDesenha(box,ts); sc.scrollLeft=yv; fixa()};
       gEl.addEventListener("click",f); gEl.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault(); f()}})});
-    ltDet(box,t,its.find(x=>x.k===sel));
+    const xs=its.find(x=>x.kk===sel); ltDet(box,xs?xs.t:null,xs,geral);
+    const cores=box.querySelector(".lt-cores"); if(cores&&geral) cores.innerHTML=ltCoresHtml(its);
   }
-  function ltDet(box,t,x){
+  const ltCoresHtml=its=>[...new Map(its.map(x=>[sem(x.cultura),x.cultura])).values()].map(c=>`<span><i style="background:${ltCor(c)}"></i>${esc(c)}</span>`).join("");
+  function ltDet(box,t,x,geral){
     const el=box.querySelector(".lt-det"); if(!el) return;
     if(!x){el.innerHTML=""; return}
     const dias=Math.round((Date.parse(x.fim)-Date.parse(x.pl))/864e5), fimTxt={colheita:"colheita",encerrada:"encerrada",proximo:"até o plantio seguinte",campo:"ainda no campo",aprox:"fim aproximado"}[x.tipo]||"";
     const rlId=atvK(x), temRl=!x.manual&&window.rlLista?.().some(L=>L.id===rlId);
     el.innerHTML=`<div class="lt-card" style="border-left-color:${ltCor(x.cultura)}">
-      <b>${nomeC(x)}${x.cultivares?.length?` · ${esc(x.cultivares.join(", "))}`:""}</b> <small>safra ${safraLab(x.sy)}${x.manual?" · anotada":""}</small>
+      ${geral?`<div class="lt-ct">${esc(t)}</div>`:""}<b>${nomeC(x)}${x.cultivares?.length?` · ${esc(x.cultivares.join(", "))}`:""}</b> <small>safra ${safraLab(x.sy)}${x.manual?" · anotada":""}</small>
       <div>${x.ini<x.pl?`Início do manejo ${brDate(x.ini)} · `:""}${x.manual&&!x.plantio?"Plantio (época aproximada)":"Plantio "+brDate(x.pl)}${x.tipo==="campo"?" · ainda no campo":` · ${fimTxt} ${x.aprox?"≈ ":""}${brDate(x.fim)}`} <small>(${dias} dias)</small></div>
       <div>${x.area?`${num(x.area)} ha`:""}${x.prod?`${x.area?" · ":""}<b>${num(Math.round(x.prod*10)/10)} sc/ha</b>${totTxt(x)}`:""}${x.obs?` · ${esc(x.obs)}`:""}</div>
-      <div class="lt-bts">${x.manual?`<button type="button" class="link" data-ltan="${esc(x.id)}">Editar anotação</button>`:`<button type="button" class="link" data-ltatv>Ver atividades</button>`}${temRl?` <button type="button" class="link" data-ltrl="${esc(rlId)}">Resultado da lavoura</button>`:""}</div>
+      <div class="lt-bts">${geral?`<button type="button" class="link" data-ltabre>Abrir o ${esc(t)}</button>`:""}${x.manual?`<button type="button" class="link" data-ltan="${esc(x.id)}">Editar anotação</button>`:`<button type="button" class="link" data-ltatv>Ver atividades</button>`}${temRl?` <button type="button" class="link" data-ltrl="${esc(rlId)}">Resultado da lavoura</button>`:""}</div>
     </div>`;
+    // na tela geral, abre a tela do talhão antes
+    const abre=fn=>{if(geral){fn(); window.abreTalhao?.(t)} else {fn(); box._redesenha?.()}};
+    el.querySelector("[data-ltabre]")?.addEventListener("click",()=>window.abreTalhao?.(t));
     el.querySelector("[data-ltrl]")?.addEventListener("click",e=>window.rlAbre?.(e.currentTarget.dataset.ltrl));
-    el.querySelector("[data-ltan]")?.addEventListener("click",e=>{const it=itens.find(i=>i.id===e.currentTarget.dataset.ltan); if(!it) return; form={t:it.talhao,id:it.id}; rotAberto.add(t); box._redesenha?.(); ltVaiAte(t,".rot-form")});
-    el.querySelector("[data-ltatv]")?.addEventListener("click",()=>{const k=t+"|"+rlId; atvAb.add(k); rotAberto.add(t); box._redesenha?.(); ltVaiAte(t,`[data-rotatv="${CSS.escape(k)}"]`)});
+    el.querySelector("[data-ltan]")?.addEventListener("click",e=>{const it=itens.find(i=>i.id===e.currentTarget.dataset.ltan); if(!it) return; abre(()=>{form={t:it.talhao,id:it.id}; rotAberto.add(t)}); ltVaiAte(t,".rot-form")});
+    el.querySelector("[data-ltatv]")?.addEventListener("click",()=>{const k=t+"|"+rlId; abre(()=>{atvAb.add(k); rotAberto.add(t)}); ltVaiAte(t,`[data-rotatv="${CSS.escape(k)}"]`)});
   }
-  function ltVaiAte(t,sel){setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(!d) return; d.open=true; (d.querySelector(sel)||d).scrollIntoView({block:"center",behavior:"smooth"})},80)}
+  function ltVaiAte(t,sel){setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(!d) return; d.open=true; (d.querySelector(sel)||d).scrollIntoView({block:"center",behavior:"smooth"})},150)}
   function ltLiga(el,redesenha){
     el.querySelectorAll("details.lt-box").forEach(box=>{const t=box.dataset.ltt; box._redesenha=redesenha;
       box.addEventListener("toggle",()=>{ltAberto=box.open; try{localStorage.setItem("lt-aberto",box.open?"1":"0")}catch{} if(box.open) ltDesenha(box,t)});
@@ -234,6 +249,31 @@
       if(box.open) requestAnimationFrame(()=>ltDesenha(box,t));
     });
   }
+  /* Painel → Linha do tempo (v149): todos os talhões no mesmo eixo, um embaixo do outro; escolher talhões e culturas */
+  let ltFiltro=(()=>{try{return JSON.parse(localStorage.getItem("lt-filtro")||"{}")}catch{return {}}})(); // {t:[nomes ocultos], c:[culturas ocultas]}
+  const ltTalhoes=()=>(typeof propCfg!=="undefined"?propCfg.talhoes:[]).map(x=>x.n);
+  function ltGeral(){
+    const box=document.getElementById("lt-geral"); if(!box||box.closest("[hidden]")) return;
+    const todos=ltTalhoes().filter(t=>ltItens(t).itens.length), ocT=new Set(ltFiltro.t||[]);
+    const ts=todos.filter(t=>!ocT.has(t));
+    box.dataset.ltgeral="1";
+    if(!box.querySelector(".lt-scroll")) box.innerHTML=`<div class="lt-zoom" role="group" aria-label="Zoom"></div>
+      <div class="lt-fts" role="group" aria-label="Talhões"></div>
+      <div class="lt-scroll"><div class="lt-svg"></div></div>
+      <div class="lt-cores"></div><div class="lt-det"></div>
+      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada (safra anotada sem as datas) · ▸ = ainda no campo. As safras de antes do app são anotadas no talhão: Painel → toque no talhão → Histórico da área → + Anotar safra passada.</p>`;
+    box.querySelector(".lt-zoom").innerHTML=LT_Z.map(([k,l])=>`<button type="button" class="lt-z${ltZoom===k?" on":""}" data-ltz="${k}">${l}</button>`).join("");
+    box.querySelector(".lt-fts").innerHTML=todos.length>1?`<button type="button" class="lt-z lt-ft${ts.length===todos.length?" on":""}" data-ltft="__todos">Todos</button>`+todos.map(t=>`<button type="button" class="lt-z lt-ft${ocT.has(t)?"":" on"}" data-ltft="${esc(t)}">${esc(t)}</button>`).join(""):"";
+    box.querySelectorAll("[data-ltz]").forEach(b=>b.onclick=()=>{ltZoom=b.dataset.ltz; try{localStorage.setItem("lt-zoom",ltZoom)}catch{} ltGeral()});
+    box.querySelectorAll("[data-ltft]").forEach(b=>b.onclick=()=>{const k=b.dataset.ltft;
+      if(k==="__todos") ocT.clear(); else if(ocT.has(k)) ocT.delete(k); else if(todos.length-ocT.size>1) ocT.add(k);
+      ltFiltro.t=[...ocT]; try{localStorage.setItem("lt-filtro",JSON.stringify(ltFiltro))}catch{} ltScroll.clear(); ltGeral()});
+    ltDesenha(box,ts.length?ts:todos);
+  }
+  window.ltGeral=ltGeral;
+  if(typeof show==="function"){const o=show; window.show=show=function(v){const r=o.apply(this,arguments); if(v==="linhatempo") requestAnimationFrame(()=>{try{ltGeral()}catch(e){console.error(e)}}); return r}}
+  try{const oL=renderLista; renderLista=function(){const r=oL.apply(this,arguments); clearTimeout(ltGeral.a); ltGeral.a=setTimeout(()=>{try{ltGeral()}catch{}},300); return r}}catch{}
+  window.addEventListener("resize",()=>{clearTimeout(ltGeral.r); ltGeral.r=setTimeout(()=>{try{ltGeral()}catch{}},200)});
   window.ltItens=ltItens;
 
   // caixa na tela do talhão
@@ -296,7 +336,7 @@
     });
   };
   async function grava(novos){itens=novos; redesenhaTudo(); await db.collection("config").doc("rotacao").set({itens:novos})}
-  const redesenhaTudo=()=>{try{window.ciAgenda?.()}catch{}};
+  const redesenhaTudo=()=>{try{window.ciAgenda?.()}catch{} try{ltGeral()}catch{}};
 
   // backup, planilha, Perguntar
   window.rotConfig=()=>pronto&&itens.length?{itens}:null;

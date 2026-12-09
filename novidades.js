@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:149,data:"09/12/2026",titulo:"Linha do tempo de todos os talhões no Painel",tags:["linha do tempo","talhões","safras","rotação","painel","zoom"],
+   texto:"O Painel tem uma aba nova, \"Linha do tempo\", ao lado de Relatórios e Documentos. Ela mostra todos os talhões, um embaixo do outro, com as culturas de cada safra no mesmo calendário.\n\n- Zoom: Tudo, 5 safras, 2 safras ou 1 safra (arraste para o lado).\n- Os botões dos talhões escondem ou mostram cada um (\"Todos\" volta a mostrar todos).\n- Toque numa barra para ver os detalhes, com \"Abrir o talhão\", \"Ver atividades\" e \"Resultado da lavoura\".\n\nA linha do tempo de um talhão só continua na tela do talhão.",
+   onde:[{view:"linhatempo",sel:"#lt-geral",l:"Painel → Linha do tempo"}]},
   {v:148,data:"09/12/2026",titulo:"Linha do tempo do talhão",tags:["linha do tempo","histórico da área","rotação","safras","talhão","zoom"],
    texto:"Na tela do talhão há uma caixa nova, \"Linha do tempo\", logo acima do Histórico da área. Cada cultura aparece como uma barra colorida, do plantio até a colheita, com todas as safras lado a lado: as lançadas no app e as que você anotou.\n\n- Botões de zoom: Tudo, 5 safras, 2 safras e 1 safra (arraste para o lado para ver as outras).\n- Toque numa barra para ver as datas, a área e a produtividade, com \"Ver atividades\" e \"Resultado da lavoura\" (ou \"Editar anotação\", nas safras anotadas).\n- A parte mais clara da barra é o manejo antes do plantio. Contorno tracejado = data aproximada (safra anotada sem as datas). A linha vermelha é hoje.",
    onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Linha do tempo"}]},
