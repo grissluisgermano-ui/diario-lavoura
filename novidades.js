@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:143,data:"09/12/2026",titulo:"Descontos do romaneio em cascata, como na Coamo",tags:["romaneio","colheita","desconto","umidade","impureza","classificação","cascata"],
+   texto:"Na classificação do romaneio, cada desconto agora é calculado sobre o peso que sobrou do anterior, como a Coamo faz: a impureza sai do peso bruto, a umidade sai do que sobrou depois da impureza, e assim por diante.\n\nAntes o app calculava tudo sobre o peso bruto, e por isso a umidade e os outros defeitos davam a mais e precisavam ser corrigidos à mão.\n\nSe algum depósito calcular tudo sobre o peso bruto, é só desmarcar a caixa \"Cada desconto sobre o peso que sobrou do anterior\" naquele romaneio.",
+   onde:[{view:"lancar",l:"Lançar → Colheita → romaneio → Peso bruto e descontos"}]},
   {v:142,data:"09/12/2026",titulo:"Atividades das safras passadas no Histórico da área",tags:["histórico da área","rotação","safra passada","editar","atividades","talhão"],
    texto:"Na tela do talhão, em \"Histórico da área\", cada cultura tem agora o link \"atividades\": abre a lista de tudo o que foi feito naquela lavoura, naquele talhão (plantio, aplicações, adubações, colheita…), da mais recente para a mais antiga.\n\nTocar numa atividade abre para editar. Ao salvar ou cancelar, o app volta para o talhão, com a lista aberta onde você estava.\n\nAs culturas de cada safra também aparecem agora em ordem de data, da mais recente para a mais antiga.",
    onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Histórico da área"}]},

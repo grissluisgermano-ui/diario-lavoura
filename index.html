@@ -227,6 +227,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .rom .anx-add{text-transform:none;letter-spacing:0;font-size:.95rem}
 .rom .r-cls>summary{cursor:pointer;font-weight:600;font-size:.92rem;padding:6px 0;color:var(--accent)}
 .rom .r-bf{margin:6px 0 8px}
+.rom .r-cascl input{width:auto;flex:none;margin:3px 0 0}
+.rom .r-cascl{display:flex;justify-content:flex-start;text-align:left;gap:8px;align-items:flex-start;color:var(--ink);font-size:.9rem;margin:8px 0 2px;text-transform:none;letter-spacing:0;font-weight:400}
 .rom .r-dt{display:grid;grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,1fr));gap:6px 6px;align-items:center}
 .rom .r-dt input{padding-left:6px;padding-right:6px;min-width:0}
 .rom .r-i{text-align:center}
@@ -3935,7 +3937,8 @@ function romRow(r={}){
       <div class="field r-bf"><label>Peso bruto (kg)</label><input class="r-bruto" inputmode="decimal" placeholder="Ex.: 32.400" value="${r.bruto>0?esc(String(r.bruto).replace(".",",")):""}"></div>
       <div class="r-dt"><span></span><span>Informação</span><span>Grau (%)</span><span>Desconto (kg)</span>
       ${ROM_DEF.map(([k,l])=>{const d=r.descontos?.[k]||{}; return `<span class="r-dn">${l}</span><input class="r-i" data-k="${k}" aria-label="${l}: informação (ex.: umidade medida)" value="${esc(d.info??"")}"><input class="r-g" data-k="${k}" inputmode="decimal" aria-label="${l}: grau de desconto (%)" value="${d.grau!=null?esc(String(d.grau).replace(".",",")):""}"><input class="r-d" data-k="${k}" inputmode="decimal" aria-label="${l}: desconto (kg), calculado pelo grau" value="${d.kg!=null?esc(String(d.kg).replace(".",",")):""}"${d.man?' data-man="1"':""}>`}).join("")}</div>
-      <small class="note">O desconto em kg é calculado sozinho: peso bruto × grau %. Se o romaneio trouxer outro valor, é só corrigir o kg.</small>
+      <label class="r-cascl"><input type="checkbox" class="r-casc"${r.cascata===false?"":" checked"}> Cada desconto sobre o peso que sobrou do anterior (em cascata, como na Coamo)</label>
+      <small class="note">O desconto em kg é calculado sozinho, na ordem da lista: em cascata, a impureza sai do peso bruto, a umidade do que sobrou, e assim por diante; desmarcado, todos sobre o peso bruto. Se o romaneio trouxer outro valor, é só corrigir o kg.</small>
       <div class="r-liq" aria-live="polite"></div>
     </details>
     <div class="r-anx"></div>
@@ -3960,11 +3963,12 @@ function romCls(el){ // lê bruto e descontos; devolve null se não tem peso bru
   const liq=Math.max(0,bruto-tot);
   return {bruto,descontos,descTot:tot,liquido:liq,sacas:Math.round(liq/60*100)/100};
 }
-function romAuto(el){ // desconto (kg) = peso bruto × grau % (menos o que foi corrigido à mão)
-  const bruto=horNum(el.querySelector(".r-bruto").value);
+function romAuto(el){ // desconto (kg) = base × grau % (menos o que foi corrigido à mão); em cascata (padrão, v143) a base é o bruto menos os descontos anteriores da lista
+  const bruto=horNum(el.querySelector(".r-bruto").value), casc=el.querySelector(".r-casc")?.checked!==false;
+  let base=bruto>0?bruto:0;
   for(const [k] of ROM_DEF){const g=horNum(el.querySelector(`.r-g[data-k="${k}"]`).value), dEl=el.querySelector(`.r-d[data-k="${k}"]`);
-    if(dEl.dataset.man) continue;
-    dEl.value=bruto>0&&g!=null?String(Math.round(bruto*g/100)).replace(".",","):""; dEl.classList.toggle("calc",bruto>0&&g!=null)}
+    if(!dEl.dataset.man){dEl.value=bruto>0&&g!=null?String(Math.round(base*g/100)).replace(".",","):""; dEl.classList.toggle("calc",bruto>0&&g!=null)}
+    if(casc) base=Math.max(0,base-(horNum(dEl.value)||0))}
 }
 function romCalc(el){
   const c=romCls(el), q=el.querySelector(".r-sc"), un=el.querySelector(".r-un"), box=el.querySelector(".r-liq");
@@ -3994,7 +3998,7 @@ function readRoms(strict){
   for(const el of document.querySelectorAll("#roms .rom")){
     const q=horNum(el.querySelector(".r-sc").value), emKg=el.querySelector(".r-un")?.value==="kg", cls=romCls(el), anx=romAnx.get(el)?.get()||[];
     const r={numero:el.querySelector(".r-num").value.trim(),sacas:q==null?null:emKg?Math.round(q/60*100)/100:q,...(emKg&&q!=null?{kg:q,un:"kg"}:{}),
-      ...(cls?.bruto>0?{bruto:cls.bruto,descontos:cls.descontos,descTot:Math.round(cls.descTot*100)/100}:cls?{descontos:cls.descontos}:{}),...(anx.length?{anexos:anx}:{}),data:el.querySelector(".r-data").value,hora:el.querySelector(".r-hora").value,local:el.querySelector(".r-local").value.trim()};
+      ...(cls?.bruto>0?{bruto:cls.bruto,descontos:cls.descontos,descTot:Math.round(cls.descTot*100)/100}:cls?{descontos:cls.descontos}:{}),...(el.querySelector(".r-casc")?.checked===false?{cascata:false}:{}),...(anx.length?{anexos:anx}:{}),data:el.querySelector(".r-data").value,hora:el.querySelector(".r-hora").value,local:el.querySelector(".r-local").value.trim()};
     if(r.local===LOCAL_EST){r.local="Estoque próprio"; r.estoque={nome:el.querySelector(".r-prod").value.trim()||nomeSemProp()}}
     if(!r.numero&&r.sacas==null&&!el.querySelector(".r-local").value.trim()) continue;
     if(strict){
@@ -4017,7 +4021,7 @@ function romEq(el){const q=horNum(el.querySelector(".r-sc").value), kg=el.queryS
   eq.innerHTML=kg&&q>0?`${num(q)} kg = <b>${num(Math.round(q/60*100)/100)} sc</b> de 60 kg`:""}
 $("#roms").addEventListener("input",e=>{const el=e.target.closest(".rom"); if(!el) return;
   if(e.target.matches(".r-d")){if(e.target.value.trim()) e.target.dataset.man="1"; else delete e.target.dataset.man; e.target.classList.remove("calc")}
-  if(e.target.matches(".r-bruto,.r-g,.r-d")){if(!e.target.matches(".r-d")) romAuto(el); romCalc(el); romsTotal()} else if(e.target.matches(".r-i")){} else romEq(el)});
+  if(e.target.matches(".r-bruto,.r-g,.r-d,.r-casc")){romAuto(el); romCalc(el); romsTotal()} else if(e.target.matches(".r-i")){} else romEq(el)});
 $("#roms").addEventListener("change",e=>{if(!e.target.matches(".r-un")) return; const el=e.target.closest(".rom"); romEq(el); romsTotal()});
 $("#roms").addEventListener("click",e=>{const b=e.target.closest(".rm");if(!b)return;const r=b.closest(".rom");
   if($("#roms").children.length>1) r.remove(); else {r.querySelectorAll(".r-num,.r-sc,.r-hora,.r-bruto,.r-i,.r-g,.r-d").forEach(i=>{i.value=""; delete i.dataset.man}); romAnx.get(r)?.limpar(); romCalc(r)} romsTotal()});
