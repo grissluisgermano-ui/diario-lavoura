@@ -39,7 +39,8 @@
     for(const p of ps){
       const sy=sfReg(p), cu=p.campos?.cultura||"Sem cultura", k=sy+"|"+sem(cu);
       let g=grp.get(k);
-      if(!g){g={sy,cultura:cu,cultivares:[],area:0,data:p.data,ep:epocaDe(p.data),cob:COB.test(sem(cu)),prods:[]}; grp.set(k,g)}
+      if(!g){g={sy,cultura:cu,cultivares:[],area:0,data:p.data,ep:epocaDe(p.data),cob:COB.test(sem(cu)),prods:[],ps:[]}; grp.set(k,g)}
+      g.ps.push(p);
       if(p.campos?.cultivar&&!g.cultivares.includes(p.campos.cultivar)) g.cultivares.push(p.campos.cultivar);
       g.area+=Number(p.areas?.[t])||ha;
     }
@@ -52,8 +53,15 @@
       for(const c of cols){const at=Object.values(c.areas||{}).reduce((a,b)=>a+(Number(b)||0),0)||ha||1, aq=Number(c.areas?.[t])||ha, s0=(c.romaneios||[]).reduce((a,x)=>a+(Number(x.sacas)||0),0);
         sc+=s0*aq/at; ar+=aq; if(!s0&&Number(c.campos?.produtividade)>0) sc+=Number(c.campos.produtividade)*aq}
       const aPl=Math.min(g.area,ha||g.area), aCol=Math.min(ar,aPl||ar);
+      // linha do tempo (v148): início (manejo antes do plantio), fim = última colheita no talhão, ou "Lavoura encerrada em";
+      // sem nenhum dos dois: até o próximo plantio de outra cultura no talhão; sem isso, ainda no campo (até hoje) ou ~5 meses (antiga)
+      const ini=g.ps.reduce((m,p)=>{const i=p.campos?.inicio&&p.campos.inicio<p.data?p.campos.inicio:p.data; return i<m?i:m},g.data);
+      const enc=g.ps.map(p=>p.campos?.encerrada).filter(Boolean).sort().pop();
+      let fim=cols.length?cols.map(c=>c.data).sort().pop():enc||null, fimTipo=cols.length?"colheita":enc?"encerrada":null;
+      if(!fim){const q=gs.filter(o=>o!==g&&sem(o.cultura)!==kc&&o.data>g.data).map(o=>o.data).sort()[0];
+        if(q){fim=q; fimTipo="proximo"} else if((Date.parse(todayISO())-Date.parse(g.data))/864e5<300){fim=todayISO(); fimTipo="campo"} else {fim=new Date(Date.parse(g.data)+150*864e5).toISOString().slice(0,10); fimTipo="aprox"}}
       add(g.sy,{sy:g.sy,cultura:g.cultura,cultivares:g.cultivares,area:aPl,prod:sc>0&&aCol>0?sc/aCol:null,
-        colhida:cols.length>0,cob:g.cob&&!cols.length,ep:g.cob&&!cols.length?3:g.ep,data:g.data});
+        colhida:cols.length>0,cob:g.cob&&!cols.length,ep:g.cob&&!cols.length?3:g.ep,data:g.data,ini,fim,fimTipo,cols:cols.length});
     }
     for(let x of itens) if(x.talhao===t&&Number.isFinite(Number(x.safra))){
       const ep=Math.max(0,EPOCAS.findIndex(e=>e[0]===x.epoca));
@@ -119,12 +127,121 @@
         <span class="rot-atv-d">${dt(r.data)}</span><span class="rot-atv-t"><b>${esc(tl)}${r.nome?` · ${esc(r.nome)}`:""}</b>${r.situacao==="programada"?` <small class="rot-prog">programada</small>`:""}${pr.length?`<small>${esc(pr.slice(0,4).join(", "))}${pr.length>4?` e mais ${pr.length-4}`:""}</small>`:""}</span><span class="rot-atv-e">Editar ›</span></button></li>`}).join("")}</ul>`;
   }
 
+  /* ---------- linha do tempo do talhão (v148) ----------
+     Uma barra por cultura, do início (manejo antes do plantio, mais clara) até a colheita/encerramento; sobrepostas vão em linhas
+     diferentes. Zoom: Tudo · 5 safras · 2 safras · 1 safra (rola para o lado). Tocar na barra mostra os detalhes embaixo. */
+  const LT_COR=[[/soja/,"#3f8f3a"],[/milho/,"#e0a21b"],[/trigo/,"#b9822e"],[/cevada/,"#c9a85a"],[/feij/,"#9b4a2f"],[/aveia/,"#7aa6a1"],
+    [/nabo|braqui|brachi|centeio|ervilhaca|crotal|milheto|mourisco|tremo|azevem|cobertura|\bmix\b/,"#5f9ea0"],[/canola/,"#d8c22a"],[/sorgo/,"#a5552c"],[/girassol/,"#e8b923"],[/triticale/,"#a88b4a"]];
+  const LT_EXTRA=["#6b7fb3","#b0607a","#5b8c6e","#8a6bb3","#b38a5b"];
+  const ltCor=cu=>{const k=sem(cu); const f=LT_COR.find(([r])=>r.test(k)); if(f) return f[1]; let h=0; for(const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; return LT_EXTRA[h%LT_EXTRA.length]};
+  const isoAdd=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+  const EP_APROX={verao:[0,"10-01",150],safrinha:[1,"02-01",140],inverno:[1,"05-15",150],cobertura:[1,"04-15",150]};
+  const ltSel=new Map(); // talhão → chave escolhida
+  const ltScroll=new Map();
+  let ltZoom=(()=>{try{return localStorage.getItem("lt-zoom")||"tudo"}catch{return "tudo"}})();
+  let ltAberto=(()=>{try{return localStorage.getItem("lt-aberto")==="1"}catch{return false}})();
+  function ltItens(t){
+    const h=historico(t), out=[];
+    for(const [sy,l] of h) for(const x of l){
+      let ini, pl, fim, aprox=false, tipo=x.fimTipo||null;
+      if(!x.manual){ini=x.ini||x.data; pl=x.data; fim=x.fim; aprox=tipo==="aprox"}
+      else{
+        const ep=x.cob?"cobertura":EPOCAS[x.ep]?.[0]||"verao", a=EP_APROX[ep]||EP_APROX.verao;
+        if(x.plantio){pl=ini=x.plantio} else {pl=ini=`${sy+a[0]}-${a[1]}`; aprox=true}
+        if(x.colheita&&x.colheita>pl){fim=x.colheita; tipo="colheita"} else {fim=isoAdd(pl,a[2]); aprox=true; tipo=tipo||"aprox"}
+      }
+      if(!pl||!fim||fim<pl) continue;
+      out.push({...x,sy,ini,pl,fim,aprox,tipo,k:x.manual?"m|"+x.id:"a|"+sem(x.cultura)+"|"+sy});
+    }
+    out.sort((a,b)=>a.ini.localeCompare(b.ini));
+    // linhas: cada barra na 1ª linha em que não encosta em outra
+    const fins=[]; for(const x of out){let i=fins.findIndex(f=>f<=x.ini); if(i<0){i=fins.length; fins.push("")} fins[i]=x.fim; x.lane=i}
+    return {itens:out,lanes:Math.max(1,fins.length)};
+  }
+  const LT_Z=[["tudo","Tudo"],["5","5 safras"],["2","2 safras"],["1","1 safra"]];
+  function ltBloco(t){
+    const {itens:its}=ltItens(t); if(!its.length) return "";
+    const sys=[...new Set(its.map(x=>x.sy))];
+    return `<details class="rot-box lt-box"${ltAberto?" open":""} data-ltt="${esc(t)}">
+      <summary>Linha do tempo <small>${its.length} cultura${its.length===1?"":"s"} · desde ${safraLab(Math.min(...sys))}</small></summary>
+      <div class="lt-zoom" role="group" aria-label="Zoom">${LT_Z.map(([k,l])=>`<button type="button" class="lt-z${ltZoom===k?" on":""}" data-ltz="${k}">${l}</button>`).join("")}</div>
+      <div class="lt-scroll"><div class="lt-svg"></div></div>
+      <div class="lt-cores">${[...new Map(its.map(x=>[sem(x.cultura),x.cultura])).values()].map(c=>`<span><i style="background:${ltCor(c)}"></i>${esc(c)}</span>`).join("")}</div>
+      <div class="lt-det"></div>
+      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada · ▸ = ainda no campo.</p>
+    </details>`;
+  }
+  function ltDesenha(box,t){
+    const {itens:its,lanes}=ltItens(t), sc=box.querySelector(".lt-scroll"), alvo=box.querySelector(".lt-svg");
+    if(!its.length||!sc) return;
+    const hoje=todayISO(), sy0=Math.min(...its.map(x=>safraDe(x.ini))), sy1=Math.max(safraDe(hoje),...its.map(x=>safraDe(x.fim)));
+    const d0=`${sy0}-07-01`, d1=`${sy1+1}-07-01`, tot=(Date.parse(d1)-Date.parse(d0))/864e5;
+    const cw=Math.max(260,sc.clientWidth||340), nS=sy1-sy0+1, vis=ltZoom==="tudo"?nS:Math.min(nS,Number(ltZoom));
+    const ppd=cw/(vis*365.25), W=Math.round(tot*ppd), X=d=>Math.round((Date.parse(d)-Date.parse(d0))/864e5*ppd*10)/10;
+    const TOP=22, LH=30, BH=22, H=TOP+lanes*LH+20, sel=ltSel.get(t);
+    let g="";
+    // faixas das safras
+    for(let y=sy0;y<=sy1;y++){const a=X(`${y}-07-01`), b=X(`${y+1}-07-01`), w=b-a;
+      g+=`<rect x="${a}" y="0" width="${w}" height="${H}" class="${(y-sy0)%2?"lt-fx2":"lt-fx"}"/><line x1="${a}" x2="${a}" y1="0" y2="${H}" class="lt-sep"/>`;
+      g+=ltZoom==="tudo"?`<text x="${a+w/2}" y="15" class="lt-sy" text-anchor="middle">${w>84?"Safra ":""}${safraLab(y)}</text>`:`<text x="${a+6}" y="15" class="lt-sy">${w>84?"Safra ":""}${safraLab(y)}</text>`;
+      // meses (zoom de perto) ou só o ano (de longe)
+      for(let m=0;m<12;m++){const mm=(m+6)%12+1, yy=mm>=7?y:y+1, d=`${yy}-${String(mm).padStart(2,"0")}-01`, x=X(d);
+        if(ppd*30>=12){g+=`<text x="${x+ppd*15}" y="${H-5}" class="lt-m" text-anchor="middle">${"JFMAMJJASOND"[mm-1]}</text>`; if(m) g+=`<line x1="${x}" x2="${x}" y1="${TOP}" y2="${H-16}" class="lt-mt"/>`}
+        else if(mm===1&&ppd*365>=60) g+=`<text x="${x}" y="${H-5}" class="lt-m" text-anchor="middle">${yy}</text>`}
+    }
+    // barras
+    for(const x of its){
+      const a=X(x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=TOP+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.k;
+      const w=b-a, lab=`${x.cultura}${x.prod?` ${num(Math.round(x.prod))} sc/ha`:""}`, lab0=x.cultura, cabe=s=>s.length*6.3+10+(x.tipo==="campo"?12:0)<=w;
+      g+=`<g class="lt-bar${on?" on":""}" data-ltk="${esc(x.k)}" tabindex="0" role="button" aria-label="${esc(x.cultura+" "+brDate(x.pl))}">`;
+      if(p>a) g+=`<rect x="${a}" y="${y}" width="${p-a}" height="${BH}" rx="5" fill="${c}" opacity=".35"/>`;
+      g+=`<rect x="${p}" y="${y}" width="${b-p}" height="${BH}" rx="5" fill="${c}"${x.aprox?` opacity=".6" stroke="${c}" stroke-dasharray="4 3" stroke-width="1.5"`:""}/>`;
+      if(x.tipo==="campo") g+=`<text x="${b-3}" y="${y+16}" class="lt-tx" text-anchor="end">▸</text>`;
+      if(on) g+=`<rect x="${a-2}" y="${y-2}" width="${w+4}" height="${BH+4}" rx="7" class="lt-on"/>`;
+      const txt=cabe(lab)?lab:cabe(lab0)?lab0:w>=26?lab0.slice(0,3):"";
+      if(txt) g+=`<text x="${a+5}" y="${y+15}" class="lt-tx">${esc(txt)}</text>`;
+      g+=`</g>`;
+    }
+    const xh=X(hoje); g+=`<line x1="${xh}" x2="${xh}" y1="${TOP-4}" y2="${H-14}" class="lt-hoje"/><text x="${xh+3}" y="${TOP+2}" class="lt-hj">hoje</text>`;
+    alvo.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+    // posição: a que estava (mesmo zoom) ou o fim (o mais recente)
+    const ks=t+"|"+ltZoom; sc.scrollLeft=ltScroll.has(ks)?ltScroll.get(ks):Math.max(0,xh-cw*.85);
+    sc.onscroll=()=>ltScroll.set(ks,sc.scrollLeft);
+    alvo.querySelectorAll("[data-ltk]").forEach(gEl=>{const f=()=>{const k=gEl.dataset.ltk; ltSel.get(t)===k?ltSel.delete(t):ltSel.set(t,k); const y=sc.scrollLeft; ltDesenha(box,t); sc.scrollLeft=y};
+      gEl.addEventListener("click",f); gEl.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault(); f()}})});
+    ltDet(box,t,its.find(x=>x.k===sel));
+  }
+  function ltDet(box,t,x){
+    const el=box.querySelector(".lt-det"); if(!el) return;
+    if(!x){el.innerHTML=""; return}
+    const dias=Math.round((Date.parse(x.fim)-Date.parse(x.pl))/864e5), fimTxt={colheita:"colheita",encerrada:"encerrada",proximo:"até o plantio seguinte",campo:"ainda no campo",aprox:"fim aproximado"}[x.tipo]||"";
+    const rlId=atvK(x), temRl=!x.manual&&window.rlLista?.().some(L=>L.id===rlId);
+    el.innerHTML=`<div class="lt-card" style="border-left-color:${ltCor(x.cultura)}">
+      <b>${nomeC(x)}${x.cultivares?.length?` · ${esc(x.cultivares.join(", "))}`:""}</b> <small>safra ${safraLab(x.sy)}${x.manual?" · anotada":""}</small>
+      <div>${x.ini<x.pl?`Início do manejo ${brDate(x.ini)} · `:""}${x.manual&&!x.plantio?"Plantio (época aproximada)":"Plantio "+brDate(x.pl)}${x.tipo==="campo"?" · ainda no campo":` · ${fimTxt} ${x.aprox?"≈ ":""}${brDate(x.fim)}`} <small>(${dias} dias)</small></div>
+      <div>${x.area?`${num(x.area)} ha`:""}${x.prod?`${x.area?" · ":""}<b>${num(Math.round(x.prod*10)/10)} sc/ha</b>${totTxt(x)}`:""}${x.obs?` · ${esc(x.obs)}`:""}</div>
+      <div class="lt-bts">${x.manual?`<button type="button" class="link" data-ltan="${esc(x.id)}">Editar anotação</button>`:`<button type="button" class="link" data-ltatv>Ver atividades</button>`}${temRl?` <button type="button" class="link" data-ltrl="${esc(rlId)}">Resultado da lavoura</button>`:""}</div>
+    </div>`;
+    el.querySelector("[data-ltrl]")?.addEventListener("click",e=>window.rlAbre?.(e.currentTarget.dataset.ltrl));
+    el.querySelector("[data-ltan]")?.addEventListener("click",e=>{const it=itens.find(i=>i.id===e.currentTarget.dataset.ltan); if(!it) return; form={t:it.talhao,id:it.id}; rotAberto.add(t); box._redesenha?.(); ltVaiAte(t,".rot-form")});
+    el.querySelector("[data-ltatv]")?.addEventListener("click",()=>{const k=t+"|"+rlId; atvAb.add(k); rotAberto.add(t); box._redesenha?.(); ltVaiAte(t,`[data-rotatv="${CSS.escape(k)}"]`)});
+  }
+  function ltVaiAte(t,sel){setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(!d) return; d.open=true; (d.querySelector(sel)||d).scrollIntoView({block:"center",behavior:"smooth"})},80)}
+  function ltLiga(el,redesenha){
+    el.querySelectorAll("details.lt-box").forEach(box=>{const t=box.dataset.ltt; box._redesenha=redesenha;
+      box.addEventListener("toggle",()=>{ltAberto=box.open; try{localStorage.setItem("lt-aberto",box.open?"1":"0")}catch{} if(box.open) ltDesenha(box,t)});
+      box.querySelectorAll("[data-ltz]").forEach(b=>b.onclick=()=>{ltZoom=b.dataset.ltz; try{localStorage.setItem("lt-zoom",ltZoom)}catch{} box.querySelectorAll("[data-ltz]").forEach(o=>o.classList.toggle("on",o===b)); ltDesenha(box,t)});
+      if(box.open) requestAnimationFrame(()=>ltDesenha(box,t));
+    });
+  }
+  window.ltItens=ltItens;
+
   // caixa na tela do talhão
   window.rotBloco=t=>{
     const h=historico(t), sys=[...h.keys()].sort((a,b)=>b-a), cur=safraDe(todayISO());
     const ed=form&&form.t===t?form:null, xEd=ed?.id?itens.find(i=>i.id===ed.id):null;
     const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha${totTxt(x)}`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.plantio?` · plantio ${dtc(x.plantio)}${x.colheita?`, colheita ${dtc(x.colheita)} (${Math.round((Date.parse(x.colheita)-Date.parse(x.plantio))/864e5)} dias)`:""}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
-    return `<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
+    return `${ltBloco(t)}<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
       <summary>Histórico da área <small>rotação de culturas${sys.length?` · ${sys.length} safra${sys.length===1?"":"s"}`:""}</small></summary>
       ${sys.length?`<ul class="rot-l">${sys.map(y=>`<li class="rot-sf"><b>${safraLab(y)}${y===cur?" <small>(atual)</small>":""}</b><ul>${h.get(y).map(linha).join("")}</ul></li>`).join("")}</ul>`
         :`<p class="note">Nada lançado ainda. Anote as culturas das safras de antes do app para ver a rotação do talhão.</p>`}
@@ -134,7 +251,8 @@
   };
   const rotAberto=new Set();
   window.rotLiga=(el,redesenha)=>{
-    el.querySelectorAll("details.rot-box").forEach(d=>d.addEventListener("toggle",()=>{d.open?rotAberto.add(d.dataset.rott):rotAberto.delete(d.dataset.rott)}));
+    ltLiga(el,redesenha);
+    el.querySelectorAll("details.rot-box[data-rott]").forEach(d=>d.addEventListener("toggle",()=>{d.open?rotAberto.add(d.dataset.rott):rotAberto.delete(d.dataset.rott)}));
     el.querySelectorAll("[data-rotnova]").forEach(b=>b.onclick=()=>{form={t:b.dataset.rotnova,id:null}; rotAberto.add(form.t); redesenha(); el.querySelector(".rot-cu")?.focus()});
     el.querySelectorAll("[data-roted]").forEach(b=>b.onclick=()=>{const x=itens.find(i=>i.id===b.dataset.roted); if(!x) return; form={t:x.talhao,id:x.id}; redesenha()});
     el.querySelectorAll("[data-rlab]").forEach(b=>b.onclick=()=>window.rlAbre?.(b.dataset.rlab));

@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:148,data:"09/12/2026",titulo:"Linha do tempo do talhão",tags:["linha do tempo","histórico da área","rotação","safras","talhão","zoom"],
+   texto:"Na tela do talhão há uma caixa nova, \"Linha do tempo\", logo acima do Histórico da área. Cada cultura aparece como uma barra colorida, do plantio até a colheita, com todas as safras lado a lado: as lançadas no app e as que você anotou.\n\n- Botões de zoom: Tudo, 5 safras, 2 safras e 1 safra (arraste para o lado para ver as outras).\n- Toque numa barra para ver as datas, a área e a produtividade, com \"Ver atividades\" e \"Resultado da lavoura\" (ou \"Editar anotação\", nas safras anotadas).\n- A parte mais clara da barra é o manejo antes do plantio. Contorno tracejado = data aproximada (safra anotada sem as datas). A linha vermelha é hoje.",
+   onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Linha do tempo"}]},
   {v:147,data:"09/12/2026",titulo:"Produção da safra passada em sacas, kg ou por hectare",tags:["histórico da área","rotação","safra passada","produtividade","produção","sacas","kg"],
    texto:"Ao anotar uma safra passada, o campo \"Produção\" agora tem a unidade ao lado: sacas no total, kg no total, sc/ha ou kg/ha. Coloque o número que você tem (por exemplo, o total da colheita) e o app calcula a produtividade pela área.\n\nExemplo: 3.608 sacas no total em 50 ha = 72,2 sc/ha.\n\nAnotações antigas com o total digitado como sc/ha (valores acima de 200 sc/ha) passam a ser lidas como sacas no total.",
    onde:[{view:"painel",sel:"#ci-box",l:"Painel → toque no talhão → Histórico da área → + Anotar safra passada"}]},

@@ -105,3 +105,27 @@ body.ct-aberto{overflow:hidden}
 .rot-prw .rot-pu{flex:0 0 auto;width:auto}
 .rot-prl{grid-column:1/-1}
 .rot-prw .rot-pu{min-width:150px}
+/* linha do tempo do talhão (v148) */
+.lt-zoom{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.lt-z{border:1px solid var(--line,#ddd);background:var(--card,#fff);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;color:inherit}
+.lt-z.on{background:var(--green,#2f6b2f);border-color:var(--green,#2f6b2f);color:#fff}
+.lt-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--card,#fff)}
+.lt-svg svg{display:block}
+.lt-fx{fill:transparent}.lt-fx2{fill:rgba(0,0,0,.035)}
+.lt-sep{stroke:rgba(0,0,0,.18);stroke-width:1}
+.lt-mt{stroke:rgba(0,0,0,.06);stroke-width:1}
+.lt-sy{font:600 11px system-ui,sans-serif;fill:#555}
+.lt-m{font:10px system-ui,sans-serif;fill:#888}
+.lt-bar{cursor:pointer;outline:none}
+.lt-tx{font:600 11px system-ui,sans-serif;fill:#fff;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.25);stroke-width:2px}
+.lt-on{fill:none;stroke:#1d1d1d;stroke-width:2}
+.lt-hoje{stroke:#c0392b;stroke-width:1.5;stroke-dasharray:3 2}
+.lt-hj{font:10px system-ui,sans-serif;fill:#c0392b}
+.lt-det:empty{display:none}
+.lt-card{margin-top:8px;border:1px solid var(--line,#ddd);border-left:5px solid #888;border-radius:10px;padding:8px 10px;background:var(--card,#fff);font-size:14px;line-height:1.45}
+.lt-card small{color:var(--muted,#6b6b6b)}
+.lt-bts{margin-top:4px;display:flex;gap:14px;flex-wrap:wrap}
+.lt-leg{font-size:12px;margin:6px 0 0}
+.lt-cores{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 2px 0;font-size:13px}
+.lt-cores span{display:inline-flex;align-items:center;gap:5px}
+.lt-cores i{width:12px;height:12px;border-radius:3px;display:inline-block}
