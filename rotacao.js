@@ -6,6 +6,12 @@
    - Tela do talhão: caixa "Histórico da área (rotação de culturas)" com todas as safras, e "+ Anotar safra passada" (window.rotBloco / rotLiga). */
 (function(){
   let itens=[], pronto=false, form=null; // form = {t, id|null}
+  // produção da anotação (v147): digitada como o dado que se tem; grava sempre sc/ha em `prod` e o digitado em `prodInfo {v, un}`
+  const PROD_UN=[["sctot","sacas no total"],["kgtot","kg no total"],["scha","sc/ha"],["kgha","kg/ha"]];
+  const scHa=(v,un,ar)=>!(v>0)?null:un==="scha"?v:un==="kgha"?v/60:!(ar>0)?null:un==="sctot"?v/ar:v/60/ar;
+  const lerN=t=>{t=String(t||"").trim(); if(!t) return null; if(/,/.test(t)) t=t.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,""); const n=Number(t); return isFinite(n)&&n>0?n:null};
+  // anotação antiga (antes da v147) com o TOTAL de sacas digitado como sc/ha: mais de 200 sc/ha não existe → lê como sacas no total
+  const prodVelho=x=>!x.prodInfo&&Number(x.prod)>200&&Number(x.area)>0?{prod:Number(x.prod)/Number(x.area),prodInfo:{v:Number(x.prod),un:"sctot"}}:{};
   const EPOCAS=[["verao","Verão"],["safrinha","Safrinha"],["inverno","Inverno"],["cobertura","Cobertura"]];
   const sem=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
   const COB=/aveia|nabo|braqui|brachi|centeio|ervilhaca|crotal|milheto|mourisco|tremo|azevem|cobertura|\bmix\b/;
@@ -49,15 +55,17 @@
       add(g.sy,{sy:g.sy,cultura:g.cultura,cultivares:g.cultivares,area:aPl,prod:sc>0&&aCol>0?sc/aCol:null,
         colhida:cols.length>0,cob:g.cob&&!cols.length,ep:g.cob&&!cols.length?3:g.ep,data:g.data});
     }
-    for(const x of itens) if(x.talhao===t&&Number.isFinite(Number(x.safra))){
+    for(let x of itens) if(x.talhao===t&&Number.isFinite(Number(x.safra))){
       const ep=Math.max(0,EPOCAS.findIndex(e=>e[0]===x.epoca));
+      x={...x,...prodVelho(x)};
       add(Number(x.safra),{cultura:x.cultura||"Sem cultura",cultivares:x.cultivar?[x.cultivar]:[],area:Number(x.area)||null,prod:Number(x.prod)>0?Number(x.prod):null,
-        cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||"",data:x.plantio||null,plantio:x.plantio||null,colheita:x.colheita||null});
+        cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||"",prodInfo:x.prodInfo||null,data:x.plantio||null,plantio:x.plantio||null,colheita:x.colheita||null});
     }
     for(const l of m.values()) l.sort((a,b)=>(a.data&&b.data?String(b.data).localeCompare(String(a.data)):0)||b.ep-a.ep); // mais recente primeiro (anotação sem data: pela época)
     return m;
   }
   const dtc=d=>{const [a,m,dd]=String(d).split("-"); return `${dd}/${m}/${a.slice(2)}`};
+  const totTxt=x=>{const i=x.prodInfo; if(!i) return ""; const sc=i.un==="sctot"?i.v:i.un==="kgtot"?i.v/60:null; return sc?` <small>(${num(Math.round(sc))} sc${i.un==="kgtot"?` · ${num(i.v)} kg`:""})</small>`:""};
   const nomeC=x=>`${esc(x.cultura)}${x.cob?` <small>(cobertura)</small>`:""}`;
 
   // linha discreta no cartão do Painel: as 3 safras antes da atual
@@ -69,6 +77,7 @@
   };
 
   function formHtml(t,x){
+    if(x) x={...x,...prodVelho(x)};
     const cur=safraDe(todayISO()), anos=[]; for(let y=cur;y>=cur-15;y--) anos.push(y);
     const cs=[...new Set([...(typeof propCfg!=="undefined"?propCfg.culturas||[]:[]),"Soja","Milho","Trigo","Feijão","Aveia","Cevada","Nabo","Braquiária"])];
     return `<div class="rot-form" data-rotf="${esc(t)}">
@@ -83,7 +92,7 @@
         <label>Cultura<input class="rot-cu" list="rot-dl" value="${esc(x?.cultura||"")}" placeholder="Soja, milho, aveia…"></label>
         <label>Variedade <small>(opcional)</small><input class="rot-cv" value="${esc(x?.cultivar||"")}"></label>
         <label>Área (ha)<input class="rot-ar" type="number" step="0.1" inputmode="decimal" value="${x?.area??haDe(t)}"></label>
-        <label>Produtividade <small>(sc/ha, opcional)</small><input class="rot-pr" type="number" step="0.1" inputmode="decimal" value="${x?.prod??""}"></label>
+        <label class="rot-prl">Produção <small>(opcional)</small><span class="rot-prw"><input class="rot-pr" type="text" inputmode="decimal" value="${esc(x?.prodInfo?String(x.prodInfo.v).replace(".",","):x?.prod!=null?String(Math.round(x.prod*10)/10).replace(".",","):"")}" placeholder="Ex.: 3608"><select class="rot-pu" aria-label="Unidade da produção">${PROD_UN.map(([k,l])=>`<option value="${k}"${(x?.prodInfo?.un||"scha")===k?" selected":""}>${l}</option>`).join("")}</select></span></label>
       </div>
       <label>Observação <small>(opcional)</small><input class="rot-ob" value="${esc(x?.obs||"")}" placeholder="Ex.: granizo, replantio, palhada fraca…"></label>
       <datalist id="rot-dl">${cs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
@@ -114,7 +123,7 @@
   window.rotBloco=t=>{
     const h=historico(t), sys=[...h.keys()].sort((a,b)=>b-a), cur=safraDe(todayISO());
     const ed=form&&form.t===t?form:null, xEd=ed?.id?itens.find(i=>i.id===ed.id):null;
-    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.plantio?` · plantio ${dtc(x.plantio)}${x.colheita?`, colheita ${dtc(x.colheita)} (${Math.round((Date.parse(x.colheita)-Date.parse(x.plantio))/864e5)} dias)`:""}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
+    const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha${totTxt(x)}`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.plantio?` · plantio ${dtc(x.plantio)}${x.colheita?`, colheita ${dtc(x.colheita)} (${Math.round((Date.parse(x.colheita)-Date.parse(x.plantio))/864e5)} dias)`:""}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
     return `<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
       <summary>Histórico da área <small>rotação de culturas${sys.length?` · ${sys.length} safra${sys.length===1?"":"s"}`:""}</small></summary>
       ${sys.length?`<ul class="rot-l">${sys.map(y=>`<li class="rot-sf"><b>${safraLab(y)}${y===cur?" <small>(atual)</small>":""}</b><ul>${h.get(y).map(linha).join("")}</ul></li>`).join("")}</ul>`
@@ -144,7 +153,10 @@
         const dias=d&&co.value?Math.round((Date.parse(co.value)-Date.parse(d))/864e5):null;
         out.innerHTML=d?`Safra <b>${safraLab(Number(sy.value))}</b> · ${esc(EPOCAS.find(e=>e[0]===ep.value)?.[1]||"")}${dias!=null?(dias>=0?` · ciclo de <b>${dias} dias</b>`:` · <span class="falta">a colheita está antes do plantio</span>`):""}`:"Sem a data do plantio, escolha a safra abaixo.";
       };
-      [pl,co,cu].forEach(i=>i.addEventListener("input",calc)); ep.addEventListener("change",calc); calc();
+      const pr=f.querySelector(".rot-pr"), pu=f.querySelector(".rot-pu"), ar=f.querySelector(".rot-ar");
+      const calc2=()=>{calc(); const v=lerN(pr.value); if(!v) return; const a=Number(String(ar.value).replace(",","."))||null, sh=scHa(v,pu.value,a);
+        out.insertAdjacentHTML("beforeend",sh?`<br>Produtividade: <b>${num(Math.round(sh*10)/10)} sc/ha</b>${/tot$/.test(pu.value)?` (${num(pu.value==="kgtot"?Math.round(v/60):v)} sc em ${num(a)} ha)`:pu.value==="kgha"?` (${num(v)} kg/ha)`:""}${sh>150?` <span class="falta">— está alto, confira a unidade</span>`:""}`:`<br><span class="falta">Informe a área para calcular a produtividade.</span>`)};
+      [pl,co,cu,pr,ar].forEach(i=>i.addEventListener("input",calc2)); [ep,pu].forEach(i=>i.addEventListener("change",calc2)); calc2();
     });
     el.querySelectorAll("[data-rotx]").forEach(b=>b.onclick=()=>{form=null; redesenha()});
     el.querySelectorAll("[data-rotdel]").forEach(b=>b.onclick=async()=>{
@@ -156,9 +168,10 @@
       const f=b.closest(".rot-form"), g=s=>f.querySelector(s).value.trim(), t=f.dataset.rotf;
       const cu=g(".rot-cu"); if(!cu){f.querySelector(".rot-cu").focus(); f.querySelector(".rot-cu").setCustomValidity("Informe a cultura."); f.querySelector(".rot-cu").reportValidity(); return}
       const pl=g(".rot-pl"), co=g(".rot-co");
+      if(lerN(g(".rot-pr"))&&/tot$/.test(g(".rot-pu"))&&!(Number(g(".rot-ar").replace(",","."))>0)){const a=f.querySelector(".rot-ar"); a.setCustomValidity("Informe a área para calcular a produtividade."); a.reportValidity(); a.addEventListener("input",()=>a.setCustomValidity(""),{once:true}); return}
       if(pl&&co&&co<pl){const c=f.querySelector(".rot-co"); c.setCustomValidity("A colheita é antes do plantio."); c.reportValidity(); return}
       const x={id:form?.id||("r"+Date.now().toString(36)),talhao:t,safra:pl?safraDe(pl):Number(g(".rot-sy")),epoca:g(".rot-ep"),...(pl?{plantio:pl}:{}),...(co?{colheita:co}:{}),cultura:cu[0].toUpperCase()+cu.slice(1),cultivar:g(".rot-cv"),
-        area:Number(g(".rot-ar").replace(",","."))||null,prod:Number(g(".rot-pr").replace(",","."))||null,obs:g(".rot-ob"),em:new Date().toISOString()};
+        area:Number(g(".rot-ar").replace(",","."))||null,...(()=>{const v=lerN(g(".rot-pr")), un=g(".rot-pu"), ar=Number(g(".rot-ar").replace(",","."))||null; if(!v) return {prod:null}; return {prod:scHa(v,un,ar),prodInfo:{v,un}}})(),obs:g(".rot-ob"),em:new Date().toISOString()};
       const novos=form?.id?itens.map(i=>i.id===x.id?x:i):[...itens,x];
       b.disabled=true; form=null;
       try{await grava(novos); window.ponte?.aviso?.(`${x.cultura} anotada na safra ${safraLab(x.safra)}.`,true)}catch{b.disabled=false}

@@ -100,3 +100,8 @@ body.ct-aberto{overflow:hidden}
 .rot-atv-e{color:var(--accent,#2f6b3a);white-space:nowrap;font-size:.9rem}
 .rot-atv-v{margin:4px 0 8px 10px}
 .rot-calc{margin:2px 0 6px}
+.rot-prw{display:flex;gap:6px}
+.rot-prw .rot-pr{flex:1;min-width:0}
+.rot-prw .rot-pu{flex:0 0 auto;width:auto}
+.rot-prl{grid-column:1/-1}
+.rot-prw .rot-pu{min-width:150px}
