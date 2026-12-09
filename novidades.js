@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:140,data:"09/12/2026",titulo:"Correção: tela branca ao escolher vários XML",tags:["xml","notas","tela branca","carta de correção","lote"],
+   texto:"Escolher vários XML de uma vez deixava o app em branco quando junto vinha um arquivo de carta de correção (o que começa com \"CCe\"). Agora esse arquivo é deixado de fora com um aviso, e as notas abrem normalmente para conferir.",
+   onde:[{view:"estoque",l:"Estoque → Entrada → Escolher XML"}]},
   {v:139,data:"08/12/2026",titulo:"Gravar áudio direto no lançamento",tags:["áudio","gravar","microfone","gravação","visita","técnico"],
    texto:"No Lançar, em \"Vídeos, áudios e PDF\", tem o botão 🎤 Gravar áudio: toque, fale, e toque em ⏹ Parar e guardar. O áudio fica anexado ao lançamento, sem passar pelo WhatsApp nem pelos Arquivos do iPhone.\n\nNa primeira vez o iPhone pergunta se pode usar o microfone: toque em Permitir.\n\n- Cancelar descarta a gravação.\n- A gravação para sozinha em 15 minutos.\n- Cada minuto ocupa só uns 0,5 MB.",
    onde:[{view:"lancar",sel:"#f-anx .anx-rec-go",l:"Lançar → Gravar áudio"}]},

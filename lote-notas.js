@@ -53,10 +53,11 @@ const noEstoque=ch=>!!ch&&estoque.some(p=>(p.entradas||[]).some(x=>x.chave===ch)
 function prepara(am,lista,titulo){
   const docs=(lista||(window.nePendentesAntigas?.()||[]).filter(d=>anoMes(d)===am)).sort((a,b)=>String(a.data).localeCompare(String(b.data)));
   const notas=[], prods=new Map();
+  const ruim=(d,erro)=>({d,erro,ok:false,itens:[],temSem:false,finJa:false});
   for(const d of docs){
     let x=null, fin=null, tp="1";
-    try{const doc=new DOMParser().parseFromString(d.xml,"application/xml"); x=lerXml(d.xml); fin=window.finDadosXml(doc); tp=doc.getElementsByTagNameNS("*","tpNF")[0]?.textContent?.trim()||"1"}catch{}
-    if(!x||!fin){notas.push({d,erro:"não consegui ler o XML",ok:false});continue}
+    try{const doc=new DOMParser().parseFromString(d.xml,"application/xml"); x=lerXml(d.xml); fin=window.finDadosXml(doc); tp=doc.getElementsByTagNameNS("*","tpNF")[0]?.textContent?.trim()||"1"}catch(err){console.warn("lote: XML",d.numero,err)}
+    if(!x||!fin){notas.push(ruim(d,"não consegui ler o XML"));continue}
     // venda de grãos (fixação de preço) ou entrega no depósito: vai para Grãos/Financeiro (graos-nota.js), não para o estoque
     const vg=tp==="0"?window.vgLe?.(d.xml):null;
     if(vg&&(vg.tipo==="venda"||vg.tipo==="remessa")){const ja=window.vgJaLancada?.(vg);
@@ -94,7 +95,9 @@ function somaProds(){
 function abrirMes(am,lista,titulo){
   lote=prepara(am,lista,titulo);
   let el=$("#nl-tela"); if(!el){el=document.createElement("div"); el.id="nl-tela"; el.className="ct-tela nl-tela"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); document.body.appendChild(el)}
-  el.hidden=false; document.body.classList.add("ct-aberto"); render(); el.scrollTop=0;
+  el.hidden=false; document.body.classList.add("ct-aberto");
+  try{render()}catch(err){fechar(); console.error("lote-notas",err); window.ponte?.aviso?.("Não consegui abrir a conferência dessas notas. Tente escolher menos arquivos de uma vez."); throw err}
+  el.scrollTop=0;
 }
 function fechar(){const el=$("#nl-tela"); if(el) el.hidden=true; document.body.classList.remove("ct-aberto"); lote=null}
 function render(){
@@ -210,10 +213,11 @@ async function lancar(){
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&lote) fechar()});
 /* vários XML escolhidos de uma vez (Estoque → Entrada → Escolher XML): mesma conferência, para notas de qualquer data */
 window.loteArquivos=async function(files){
-  const docs=[], canc=new Set(), vistas=new Set(); let ruins=0;
+  const docs=[], canc=new Set(), vistas=new Set(); let ruins=0, eventos=0;
   for(const f of files){
     let t=""; try{t=await f.text()}catch{ruins++; continue}
-    if(/<procEventoNFe|<evento\b/i.test(t)&&/<tpEvento>110111</.test(t)){const m=t.match(/<chNFe>(\d{44})</); if(m) canc.add(m[1]); continue}
+    if(/<procEventoNFe|<evento\b|<envEvento/i.test(t)&&!/<infNFe\b/i.test(t)){ // evento: cancelamento marca a nota; carta de correção e outros ficam de fora
+      if(/<tpEvento>110111</.test(t)){const m=t.match(/<chNFe>(\d{44})</); if(m) canc.add(m[1])} else eventos++; continue}
     let fin=null; try{fin=window.finDadosXml(new DOMParser().parseFromString(t,"application/xml"))}catch{}
     if(!fin||!fin.chave){ruins++; continue}
     if(vistas.has(fin.chave)) continue; vistas.add(fin.chave);
@@ -223,6 +227,7 @@ window.loteArquivos=async function(files){
   if(!docs.length){window.ponte?.aviso?.("Nenhum XML de NF-e nos arquivos escolhidos."); return}
   const ds=docs.map(d=>d.data).filter(Boolean).sort(), dt=x=>x?x.split("-").reverse().join("/"):"";
   abrirMes(null,docs,`${docs.length} nota${docs.length>1?"s":""} escolhida${docs.length>1?"s":""}${ds.length?` (${dt(ds[0])}${ds.length>1&&ds[0]!==ds[ds.length-1]?" a "+dt(ds[ds.length-1]):""})`:""}`);
+  if(eventos) window.ponte?.aviso?.(`${eventos} arquivo${eventos>1?"s":""} de carta de correção ou outro evento ficou de fora (não é nota).`,true);
   if(ruins) window.ponte?.aviso?.(`${ruins} arquivo${ruins>1?"s":""} não ${ruins>1?"eram":"era"} XML de NF-e e ficou de fora.`);
 };
 })();
