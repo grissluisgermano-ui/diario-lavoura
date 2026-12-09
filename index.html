@@ -234,7 +234,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .rom .r-i{text-align:center}
 .rom .r-d.calc{background:var(--bg);color:var(--accent);font-weight:600}
 .rom .r-dt>span:not(.r-dn){font-size:.68rem;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);line-height:1.15}
-.rom .r-dn{font-size:.88rem;overflow-wrap:anywhere}
+.rom .r-dn{font-size:.88rem;overflow-wrap:break-word;hyphens:auto;display:flex;align-items:center;gap:4px;min-width:0}
+.rom .r-row{display:contents}
+.rom .r-mv{display:inline-flex;flex-direction:column;gap:1px;flex:none}
+.rom .r-mv button{border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:.55rem;line-height:1;padding:2px 3px;border-radius:4px;cursor:pointer;min-width:0}
+.rom .r-mv button:hover{color:var(--accent);border-color:var(--accent)}
+.rom .r-row:first-of-type .r-up,.rom .r-row:last-of-type .r-down{visibility:hidden}
 .rom .r-g,.rom .r-d,.rom .r-bruto{text-align:right;font-family:var(--f-mono)}
 .rom .r-liq{margin-top:8px;font-size:.92rem;background:var(--bg);border-radius:6px;padding:8px 10px}.rom .r-liq:empty{display:none}
 .rom .r-sc.calc{background:var(--bg);color:var(--accent);font-weight:600}
@@ -2750,7 +2755,7 @@ function atualizaAreas(){
 }
 const areaTotal=r=>(r.talhoes||[]).reduce((s,n)=>s+(Number(r.areas?.[n])||haDe(n)),0);
 // algo já digitado no Lançar? (não redesenhar os campos por cima quando a configuração da propriedade muda)
-const formTemDados=()=>!!(editing||$("#f-desc")?.value||[...document.querySelectorAll("#campos input,#campos textarea,#campos select,#prods input")].some(i=>i.value)||document.querySelector("#campos .multi [aria-pressed=true]"));
+const formTemDados=()=>!!(editing||$("#f-desc")?.value||[...document.querySelectorAll("#campos input,#campos textarea,#campos select,#prods input,#roms .r-num,#roms .r-sc,#roms .r-bruto,#roms .r-g")].some(i=>i.value)||document.querySelector("#campos .multi [aria-pressed=true]"));
 function renderCampos(vals){
   $("#talhoes-box").hidden=tipo==="chuva"; $("#f-fim-box").hidden=tipo==="chuva"; fimNota();
   if(talhoesSel.size&&tipo!=="chuva") renderAreas();
@@ -3936,20 +3941,31 @@ function romRow(r={}){
     <details class="r-cls"${r.bruto>0?" open":""}><summary>Peso bruto e descontos (classificação)</summary>
       <div class="field r-bf"><label>Peso bruto (kg)</label><input class="r-bruto" inputmode="decimal" placeholder="Ex.: 32.400" value="${r.bruto>0?esc(String(r.bruto).replace(".",",")):""}"></div>
       <div class="r-dt"><span></span><span>Informação</span><span>Grau (%)</span><span>Desconto (kg)</span>
-      ${ROM_DEF.map(([k,l])=>{const d=r.descontos?.[k]||{}; return `<span class="r-dn">${l}</span><input class="r-i" data-k="${k}" aria-label="${l}: informação (ex.: umidade medida)" value="${esc(d.info??"")}"><input class="r-g" data-k="${k}" inputmode="decimal" aria-label="${l}: grau de desconto (%)" value="${d.grau!=null?esc(String(d.grau).replace(".",",")):""}"><input class="r-d" data-k="${k}" inputmode="decimal" aria-label="${l}: desconto (kg), calculado pelo grau" value="${d.kg!=null?esc(String(d.kg).replace(".",",")):""}"${d.man?' data-man="1"':""}>`}).join("")}</div>
-      <label class="r-cascl"><input type="checkbox" class="r-casc"${r.cascata===false?"":" checked"}> Cada desconto sobre o peso que sobrou do anterior (em cascata, como na Coamo)</label>
-      <small class="note">O desconto em kg é calculado sozinho, na ordem da lista: em cascata, a impureza sai do peso bruto, a umidade do que sobrou, e assim por diante; desmarcado, todos sobre o peso bruto. Se o romaneio trouxer outro valor, é só corrigir o kg.</small>
+      ${romOrdem({...r,local:r.local||ultimoDeposito()}).map(k=>{const l=romNome(k), d=r.descontos?.[k]||{}; return `<div class="r-row" data-k="${k}"><span class="r-dn"><span class="r-mv"><button type="button" class="r-up" aria-label="Subir ${l} na ordem">▲</button><button type="button" class="r-down" aria-label="Descer ${l} na ordem">▼</button></span>${l}</span><input class="r-i" data-k="${k}" aria-label="${l}: informação (ex.: umidade medida)" value="${esc(d.info??"")}"><input class="r-g" data-k="${k}" inputmode="decimal" aria-label="${l}: grau de desconto (%)" value="${d.grau!=null?esc(String(d.grau).replace(".",",")):""}"><input class="r-d" data-k="${k}" inputmode="decimal" aria-label="${l}: desconto (kg), calculado pelo grau" value="${d.kg!=null?esc(String(d.kg).replace(".",",")):""}"${d.man?' data-man="1"':""}></div>`}).join("")}</div>
+      <label class="r-cascl"><input type="checkbox" class="r-casc"${r.cascata===false?"":" checked"}> Cada desconto sobre o peso que sobrou do anterior (em cascata)</label>
+      <small class="note">O desconto em kg é calculado sozinho, na ordem da lista: em cascata, o primeiro sai do peso bruto, o segundo do que sobrou, e assim por diante; desmarcado, todos sobre o peso bruto. Use ▲▼ para pôr os descontos na mesma ordem do romaneio: a ordem fica guardada para o depósito e vale para os próximos romaneios dele. Se o romaneio trouxer outro valor, é só corrigir o kg.</small>
       <div class="r-liq" aria-live="polite"></div>
     </details>
     <div class="r-anx"></div>
   </div>`;
 }
 function romClsTxt(x){ // "Bruto 32.400 kg · Impureza 1,2% (380 kg) · Umidade 14,5% (420 kg) · descontos 800 kg · líquido 31.600 kg"
-  const ds=Object.entries(x.descontos||{}).filter(([,d])=>d&&(d.info||d.grau!=null||d.kg!=null)).map(([k,d])=>`${(ROM_DEF.find(r=>r[0]===k)||[0,k])[1]}${d.info?" "+d.info:""}${d.grau!=null?`${d.info?" →":""} ${num(d.grau)}%`:""}${d.kg!=null?` (${num(d.kg)} kg)`:""}`);
+  const ds=romOrdem(x).filter(k=>x.descontos?.[k]).map(k=>[k,x.descontos[k]]).filter(([,d])=>d&&(d.info||d.grau!=null||d.kg!=null)).map(([k,d])=>`${(ROM_DEF.find(r=>r[0]===k)||[0,k])[1]}${d.info?" "+d.info:""}${d.grau!=null?`${d.info?" →":""} ${num(d.grau)}%`:""}${d.kg!=null?` (${num(d.kg)} kg)`:""}`);
   if(!(x.bruto>0)&&!ds.length) return "";
   return [x.bruto>0?`Bruto ${num(x.bruto)} kg`:"",...ds,x.bruto>0?`descontos ${num(x.descTot||0)} kg · líquido ${num(x.kg)} kg`:""].filter(Boolean).join(" · ");
 }
 const ROM_DEF=[["impureza","Impureza"],["umidade","Umidade"],["brotados","Brotados"],["triguilho","Triguilho"],["ardidos","Ardidos"],["avariados","Avariados"],["outros","Outros defeitos"]];
+/* ordem dos descontos (v144): cada romaneio guarda `ordem` (quando difere da padrão) e cada depósito a última ordem usada em config/romaneio {ordens:{<local sem acento, minúsculo>:[chaves]}} */
+const romNome=k=>(ROM_DEF.find(x=>x[0]===k)||[k,k])[1];
+const romNLoc=l=>String(l||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+let romOrdens={};
+const romValida=o=>{const ks=ROM_DEF.map(x=>x[0]), v=(Array.isArray(o)?o:[]).filter((k,i,a)=>ks.includes(k)&&a.indexOf(k)===i); return v.length?[...v,...ks.filter(k=>!v.includes(k))]:null};
+function romOrdem(r){return romValida(r?.ordem)||romValida(romOrdens[romNLoc(r?.local)])||ROM_DEF.map(x=>x[0])}
+const romOrdemEl=el=>[...el.querySelectorAll(".r-row")].map(x=>x.dataset.k);
+function romPoeOrdem(el,o){const dt=el.querySelector(".r-dt"); for(const k of o){const row=dt.querySelector(`.r-row[data-k="${k}"]`); if(row) dt.appendChild(row)}}
+try{db.collection("config").doc("romaneio").onSnapshot(d=>{romOrdens=(d.exists&&d.data()?.ordens)||{}})}catch{}
+async function romGuardaOrdem(local,o){const k=romNLoc(local); if(!k||local===LOCAL_EST) return; romOrdens={...romOrdens,[k]:o};
+  try{await db.collection("config").doc("romaneio").set({ordens:romOrdens})}catch(e){console.warn("ordem romaneio",e)}}
 const romAnx=new WeakMap();
 function romIni(el,r={}){ // foto/PDF do romaneio + cálculo do líquido
   const a=anxCampo(el.querySelector(".r-anx"),{rotulo:"Foto ou PDF do romaneio"}); a.set(r.anexos||[]); romAnx.set(el,a); romCalc(el);
@@ -3957,7 +3973,7 @@ function romIni(el,r={}){ // foto/PDF do romaneio + cálculo do líquido
 function romCls(el){ // lê bruto e descontos; devolve null se não tem peso bruto
   const bruto=horNum(el.querySelector(".r-bruto").value);
   const descontos={}; let tot=0;
-  for(const [k] of ROM_DEF){const inf=el.querySelector(`.r-i[data-k="${k}"]`).value.trim(), g=horNum(el.querySelector(`.r-g[data-k="${k}"]`).value), dEl=el.querySelector(`.r-d[data-k="${k}"]`), d=horNum(dEl.value);
+  for(const k of romOrdemEl(el)){const inf=el.querySelector(`.r-i[data-k="${k}"]`).value.trim(), g=horNum(el.querySelector(`.r-g[data-k="${k}"]`).value), dEl=el.querySelector(`.r-d[data-k="${k}"]`), d=horNum(dEl.value);
     if(inf||g!=null||d!=null){descontos[k]={...(inf?{info:inf}:{}),...(g!=null?{grau:g}:{}),...(d!=null?{kg:d}:{}),...(dEl.dataset.man&&d!=null?{man:true}:{})}; tot+=d||0}}
   if(!(bruto>0)) return Object.keys(descontos).length?{bruto:null,descontos,descTot:tot}:null;
   const liq=Math.max(0,bruto-tot);
@@ -3966,7 +3982,7 @@ function romCls(el){ // lê bruto e descontos; devolve null se não tem peso bru
 function romAuto(el){ // desconto (kg) = base × grau % (menos o que foi corrigido à mão); em cascata (padrão, v143) a base é o bruto menos os descontos anteriores da lista
   const bruto=horNum(el.querySelector(".r-bruto").value), casc=el.querySelector(".r-casc")?.checked!==false;
   let base=bruto>0?bruto:0;
-  for(const [k] of ROM_DEF){const g=horNum(el.querySelector(`.r-g[data-k="${k}"]`).value), dEl=el.querySelector(`.r-d[data-k="${k}"]`);
+  for(const k of romOrdemEl(el)){const g=horNum(el.querySelector(`.r-g[data-k="${k}"]`).value), dEl=el.querySelector(`.r-d[data-k="${k}"]`);
     if(!dEl.dataset.man){dEl.value=bruto>0&&g!=null?String(Math.round(base*g/100)).replace(".",","):""; dEl.classList.toggle("calc",bruto>0&&g!=null)}
     if(casc) base=Math.max(0,base-(horNum(dEl.value)||0))}
 }
@@ -3998,7 +4014,7 @@ function readRoms(strict){
   for(const el of document.querySelectorAll("#roms .rom")){
     const q=horNum(el.querySelector(".r-sc").value), emKg=el.querySelector(".r-un")?.value==="kg", cls=romCls(el), anx=romAnx.get(el)?.get()||[];
     const r={numero:el.querySelector(".r-num").value.trim(),sacas:q==null?null:emKg?Math.round(q/60*100)/100:q,...(emKg&&q!=null?{kg:q,un:"kg"}:{}),
-      ...(cls?.bruto>0?{bruto:cls.bruto,descontos:cls.descontos,descTot:Math.round(cls.descTot*100)/100}:cls?{descontos:cls.descontos}:{}),...(el.querySelector(".r-casc")?.checked===false?{cascata:false}:{}),...(anx.length?{anexos:anx}:{}),data:el.querySelector(".r-data").value,hora:el.querySelector(".r-hora").value,local:el.querySelector(".r-local").value.trim()};
+      ...(cls?.bruto>0?{bruto:cls.bruto,descontos:cls.descontos,descTot:Math.round(cls.descTot*100)/100}:cls?{descontos:cls.descontos}:{}),...(el.querySelector(".r-casc")?.checked===false?{cascata:false}:{}),...((o=>o.join()!==ROM_DEF.map(x=>x[0]).join()&&cls?{ordem:o}:{})(romOrdemEl(el))),...(anx.length?{anexos:anx}:{}),data:el.querySelector(".r-data").value,hora:el.querySelector(".r-hora").value,local:el.querySelector(".r-local").value.trim()};
     if(r.local===LOCAL_EST){r.local="Estoque próprio"; r.estoque={nome:el.querySelector(".r-prod").value.trim()||nomeSemProp()}}
     if(!r.numero&&r.sacas==null&&!el.querySelector(".r-local").value.trim()) continue;
     if(strict){
@@ -4022,6 +4038,13 @@ function romEq(el){const q=horNum(el.querySelector(".r-sc").value), kg=el.queryS
 $("#roms").addEventListener("input",e=>{const el=e.target.closest(".rom"); if(!el) return;
   if(e.target.matches(".r-d")){if(e.target.value.trim()) e.target.dataset.man="1"; else delete e.target.dataset.man; e.target.classList.remove("calc")}
   if(e.target.matches(".r-bruto,.r-g,.r-d,.r-casc")){romAuto(el); romCalc(el); romsTotal()} else if(e.target.matches(".r-i")){} else romEq(el)});
+$("#roms").addEventListener("click",e=>{const b=e.target.closest(".r-up,.r-down"); if(!b) return; e.preventDefault();
+  const row=b.closest(".r-row"), el=b.closest(".rom");
+  if(b.matches(".r-up")){const p=row.previousElementSibling; if(p?.classList.contains("r-row")) p.before(row)} else {const n=row.nextElementSibling; if(n?.classList.contains("r-row")) n.after(row)}
+  el.dataset.ordem="1"; romAuto(el); romCalc(el); romsTotal(); (b.matches(".r-up")?row.querySelector(".r-up"):row.querySelector(".r-down"))?.focus();
+  romGuardaOrdem(el.querySelector(".r-local").value.trim(), romOrdemEl(el))});
+$("#roms").addEventListener("change",e=>{const l=e.target.closest(".r-local"); if(!l) return; const el=l.closest(".rom"); if(el.dataset.ordem) return;
+  const o=romValida(romOrdens[romNLoc(l.value)]); if(o){romPoeOrdem(el,o); romAuto(el); romCalc(el); romsTotal()}});
 $("#roms").addEventListener("change",e=>{if(!e.target.matches(".r-un")) return; const el=e.target.closest(".rom"); romEq(el); romsTotal()});
 $("#roms").addEventListener("click",e=>{const b=e.target.closest(".rm");if(!b)return;const r=b.closest(".rom");
   if($("#roms").children.length>1) r.remove(); else {r.querySelectorAll(".r-num,.r-sc,.r-hora,.r-bruto,.r-i,.r-g,.r-d").forEach(i=>{i.value=""; delete i.dataset.man}); romAnx.get(r)?.limpar(); romCalc(r)} romsTotal()});
@@ -4385,7 +4408,7 @@ function graosTexto(){
 
 /* ---------- Backup ---------- */
 let downloads=null;
-const COLECOES=()=>({config:[{id:"graos",...grCfg},{id:"propriedade",nome:propCfg.nome,talhoes:propCfg.talhoes,depositos:propCfg.depositos,culturas:propCfg.culturas,tanque:propCfg.tanque},...(window.finConfig?[{id:"financeiro",...window.finConfig()}]:[]),...(window.vcConfig?[{id:"estoque",...window.vcConfig()}]:[]),...(window.rgConfig?.()?[{id:"plantio",...window.rgConfig()}]:[]),...(window.rotConfig?.()?[{id:"rotacao",...window.rotConfig()}]:[])],registros,notas,estoque,graos,maquinas,manutencoes:manut,diesel,benfeitorias:benf,servicos_benf:bfServ,horas_maq:horasMaq,...(window.finColecoes?.()||{}),nfe:window.danfeColecao?.()||[],lembretes:window.lmColecao?.()||[],...(window.mpColecoes?.()||{}),contratos_entrega:window.ceColecao?.()||[],regulagens:window.rgColecao?.()||[],documentos:window.docColecao?.()||[]});
+const COLECOES=()=>({config:[{id:"graos",...grCfg},{id:"propriedade",nome:propCfg.nome,talhoes:propCfg.talhoes,depositos:propCfg.depositos,culturas:propCfg.culturas,tanque:propCfg.tanque},...(window.finConfig?[{id:"financeiro",...window.finConfig()}]:[]),...(window.vcConfig?[{id:"estoque",...window.vcConfig()}]:[]),...(window.rgConfig?.()?[{id:"plantio",...window.rgConfig()}]:[]),...(window.rotConfig?.()?[{id:"rotacao",...window.rotConfig()}]:[]),...(Object.keys(romOrdens).length?[{id:"romaneio",ordens:romOrdens}]:[])],registros,notas,estoque,graos,maquinas,manutencoes:manut,diesel,benfeitorias:benf,servicos_benf:bfServ,horas_maq:horasMaq,...(window.finColecoes?.()||{}),nfe:window.danfeColecao?.()||[],lembretes:window.lmColecao?.()||[],...(window.mpColecoes?.()||{}),contratos_entrega:window.ceColecao?.()||[],regulagens:window.rgColecao?.()||[],documentos:window.docColecao?.()||[]});
 let bkInfo; // undefined = ainda carregando; null = nunca feito
 const bkFmt=b=>{try{const d=new Date(b.ultimo);return `${d.toLocaleDateString("pt-BR")} às ${d.toTimeString().slice(0,5)}${b.nome?`, por ${b.nome}`:""}`}catch{return ""}};
 function bkUltimo(){
