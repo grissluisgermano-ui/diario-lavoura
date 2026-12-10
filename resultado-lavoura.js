@@ -94,7 +94,7 @@
       }
       const ch=window.corr?.ha(r)||0; // calcário/gesso: vai para os custos gerais, dividido em safras
       const v=ts.reduce((a,t)=>a+Math.max(0,(Number(r.custoHaLiq??r.custoHa)||0)-ch)*Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)*fr;
-      if(ch>0.004) obs=[obs,`sem o calcário/gesso (${brl(ch)}/ha), que entra nos custos gerais`].filter(Boolean).join(" · ");
+      if(ch>0.004) obs=[obs,`sem a correção de solo (${brl(ch)}/ha), que entra nos custos gerais`].filter(Boolean).join(" · ");
       ativ.push({r,ts,v,obs});
     }
     for(const r of L.cols) ativ.push({r,ts:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)),v:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)).reduce((a,t)=>a+(Number(r.custoHaLiq??r.custoHa)||0)*areaT(r,t),0),obs:""});
@@ -236,7 +236,7 @@
 
       <h3>Custos gerais rateados <small>${x.ger.length}${x.ger.length?" · "+brC(x.gerT):""}</small></h3>
       <p class="note">Contas sem cultura nem talhão (luz, salários, manutenção, juros, arrendamento…). Os custos gerais de cada safra (julho a junho) são divididos entre todas as lavouras que ocuparam terra naquela safra, pela área × dias de cada uma. ${x.safras.map(z=>`Safra ${safraLab(z.sy)}: ${esc(L.cultura)} ocupou ${num(z.meu)} ha·dia de ${num(z.tot)} ha·dia de todas as lavouras = <b>${num(z.pct*100)}%</b> dos custos gerais${z.sem?` (o período da safra antes dos primeiros registros no app conta como a propriedade toda plantada, com as lavouras que não foram lançadas)`:""}.`).join(" ")} Enquanto a safra não termina, essa parte muda a cada plantio e a cada dia das lavouras que ainda estão no campo. Só entra o que já está lançado no Financeiro.</p>
-      ${x.ger.length?`<div class="rlv-ls">${x.ger.map((g,i)=>g.corr?row(`${brDate(g.d)} · Calcário/gesso aplicado — ${esc((g.corr.r.talhoes||[]).join(", "))}`,`parte ${g.corrK} de ${g.corrN} (safra ${safraLab(g.sy)}) · aplicação de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlreg="${g.corr.r.id}"`):g.arr?row(`${brDate(g.d)} · Arrendamento — ${num(g.arr.sacas)} sc de ${esc(g.arr.cultura)}`,`para ${esc(titNome(g.arr.para||"pai"))} · valor pelo preço médio de venda: ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":""):row(`${brDate(g.d)} · ${esc(g.l.descricao||F_cat(g.l.categoria))}`,`${esc([g.l.pessoa,F_cat(g.l.categoria)].filter(Boolean).join(" · "))} · conta de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlfin="${g.l.id}"`)).join("")}</div>
+      ${x.ger.length?`<div class="rlv-ls">${x.ger.map((g,i)=>g.corr?row(`${brDate(g.d)} · Correção de solo — ${esc((g.corr.r.talhoes||[]).join(", "))}`,`parte ${g.corrK} de ${g.corrN} (safra ${safraLab(g.sy)}) · aplicação de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlreg="${g.corr.r.id}"`):g.arr?row(`${brDate(g.d)} · Arrendamento — ${num(g.arr.sacas)} sc de ${esc(g.arr.cultura)}`,`para ${esc(titNome(g.arr.para||"pai"))} · valor pelo preço médio de venda: ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":""):row(`${brDate(g.d)} · ${esc(g.l.descricao||F_cat(g.l.categoria))}`,`${esc([g.l.pessoa,F_cat(g.l.categoria)].filter(Boolean).join(" · "))} · conta de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlfin="${g.l.id}"`)).join("")}</div>
         ${x.ger.length>nGer?`<button type="button" class="link" id="rlv-mais">Mostrar todas (${x.ger.length})</button><span class="rlv-impr-nota">No PDF e na impressão a lista sai completa.</span>`:""}`:""}
       <p class="note rlv-rod">Gerado em ${brDate(todayISO())} pelo Diário da Lavoura.</p>
     </div>`;

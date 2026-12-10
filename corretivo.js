@@ -12,8 +12,13 @@
   const eh=p=>{if(!p) return false; const e=est(p); return /Corretivo/i.test(e?.classe||"")||CORR_RE.test(p.nome||"")||CORR_RE.test(e?.comercial||"")};
   const exec=r=>r&&r.situacao!=="programada";
   // custo/ha dos corretivos do lançamento (líquido do desconto do contrato, como o resto dos resultados)
-  const ha=r=>{if(!r||r.tipo==="chuva") return 0; let s=0; for(const p of r.campos?.produtos||[]) if(eh(p)) s+=Number(p.custoHaLiq??p.custoHa)||0; return s};
-  const hb=r=>{if(!r||r.tipo==="chuva") return 0; let s=0; for(const p of r.campos?.produtos||[]) if(eh(p)) s+=Number(p.custoHa)||0; return s}; // sem desconto
+  // finalidade escolhida no lançamento: "Correção de solo" = todos os produtos; "Adubação da cultura" = nenhum; em branco = só calcário/gesso
+  const fin=r=>r?.campos?.finalidade||"";
+  const conta=(r,p)=>fin(r)==="Correção de solo"?true:fin(r)==="Adubação da cultura"?false:eh(p);
+  const ha=r=>{if(!r||r.tipo==="chuva") return 0; if(fin(r)==="Correção de solo"&&!(r.campos?.produtos||[]).some(p=>p.custoHa!=null)) return Number(r.custoHaLiq??r.custoHa)||0;
+    let s=0; for(const p of r.campos?.produtos||[]) if(conta(r,p)) s+=Number(p.custoHaLiq??p.custoHa)||0; return s};
+  const hb=r=>{if(!r||r.tipo==="chuva") return 0; if(fin(r)==="Correção de solo"&&!(r.campos?.produtos||[]).some(p=>p.custoHa!=null)) return Number(r.custoHa)||0;
+    let s=0; for(const p of r.campos?.produtos||[]) if(conta(r,p)) s+=Number(p.custoHa)||0; return s}; // sem desconto
   const area=r=>(r.talhoes||[]).reduce((s,t)=>s+(Number(r.areas?.[t])||(typeof haDe==="function"?haDe(t):0)),0);
   // lançamentos com corretivo: {r, sy0 (safra da aplicação), tot, ha}
   let cache=null, cacheKey=null;
@@ -31,7 +36,7 @@
   window.corr={eh,ha,hb,area,lista,daSafra,n,RE:CORR_RE,
     // texto curto para o lançamento
     txt:r=>{const h=ha(r); if(!(h>0.004)) return ""; const N=n(), s=safraDe(r.data);
-      return N>1?`${brl(h*area(r))}, custo geral da propriedade (não só deste talhão), dividido em ${N} safras: ${safraLab(s)} a ${safraLab(s+N-1)}`:`${brl(h*area(r))}, custo geral da propriedade na safra ${safraLab(s)}`}};
+      return N>1?`${brl(h*area(r))}${fin(r)==="Correção de solo"?"":" (calcário/gesso)"}, custo geral da propriedade (não só deste talhão), dividido em ${N} safras: ${safraLab(s)} a ${safraLab(s+N-1)}`:`${brl(h*area(r))}${fin(r)==="Correção de solo"?"":" (calcário/gesso)"}, custo geral da propriedade na safra ${safraLab(s)}`}};
   // aparece em cada lançamento (Histórico, tela do talhão, planilha, Perguntar)
-  if(typeof linhaCampos==="function"){const o=linhaCampos; linhaCampos=function(r){const cs=o.apply(this,arguments)||[]; try{const t=window.corr.txt(r); if(t) cs.push({k:"Calcário/gesso",v:t})}catch{} return cs}}
+  if(typeof linhaCampos==="function"){const o=linhaCampos; linhaCampos=function(r){const cs=o.apply(this,arguments)||[]; try{const t=window.corr.txt(r); if(t) cs.push({k:"Correção de solo",v:t})}catch{} return cs}}
 })();

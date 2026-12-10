@@ -1344,7 +1344,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="filters">
       <div class="field"><label for="rs-safra">Safra</label><select id="rs-safra"></select></div>
       <div class="field"><label for="rs-rateio">Custos gerais por talhão</label><select id="rs-rateio"><option value="area">Dividir pela área</option><option value="">Não dividir</option></select></div>
-      <div class="field"><label for="rs-corr">Calcário e gesso: dividir em</label><select id="rs-corr"></select></div>
+      <div class="field"><label for="rs-corr">Correção de solo: dividir em</label><select id="rs-corr"></select></div>
     </div>
     <div id="rsf-alertas" class="alertas"></div>
     <div class="pn-kpis" id="rsf-kpis"></div>
@@ -1446,7 +1446,7 @@ const TIPOS={
   plantio:{label:"Plantio",campos:["cultura","cultivar","plantadeira","espacamento","emergencia","inicio","encerrada"],prods:"kg/ha"},
   chuva:{label:"Chuva",campos:["mm","eventos"]},
   aplicacao:{label:"Aplicação",campos:["cultura","alvo","carencia"],prods:"L/ha"},
-  adubacao:{label:"Adubação",campos:["cultura"],prods:"kg/ha"},
+  adubacao:{label:"Adubação",campos:["finalidade","cultura"],prods:"kg/ha"},
   mecanizacao:{label:"Mecanização do solo",campos:["implemento","maquina","profundidade","local"]},
   colheita:{label:"Colheita",campos:["cultura"],roms:true},
   visita:{label:"Visita técnica",campos:["tecnico","cultura","estadio","recomendacao"]},
@@ -1455,6 +1455,7 @@ const TIPOS={
 const CAMPOS={
   cultura:{label:"Cultura",type:"list",opts:["Soja","Milho","Feijão","Trigo","Aveia","Cevada","Pastagem"]},
   cultivar:{label:"Cultivar / híbrido",type:"text"},
+  finalidade:{label:"Finalidade",type:"select",opts:["Adubação da cultura","Correção de solo"],dica:"Correção de solo (o que a análise pede: calcário, gesso, fósforo, potássio, boro…) é custo geral da propriedade, dividido nas próximas safras. Adubação da cultura fica no custo da lavoura. Em branco: calcário e gesso contam como correção, o resto como adubação."},
   plantadeira:{label:"Plantadeira / semeadeira",type:"plt"},
   espacamento:{label:"Espaçamento entre linhas (m)",type:"number",step:"0.01"},
   emergencia:{label:"Emergência (quando nasceu, opcional)",type:"date"},
@@ -2871,6 +2872,7 @@ $("#f-data").addEventListener("change",()=>{try{renderLavSel()}catch{} if(talhoe
 const TIPOS_DIV=new Set(["aplicacao","adubacao","mecanizacao"]);
 function planoDivisao(doc){
   if(!TIPOS_DIV.has(doc.tipo)) return null;
+  if(doc.campos?.finalidade==="Correção de solo") return null; // correção: custo geral, não é de uma lavoura
   const pecas=[];
   for(const t of doc.talhoes||[]){
     const ha=haDe(t), a=Number(doc.areas?.[t])||ha, ex=doc.partes?.[t], ps=window.ciPartes?window.ciPartes(t,doc.data):[];

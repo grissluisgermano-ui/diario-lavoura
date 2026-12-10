@@ -328,7 +328,7 @@ function telaTalhao(){
         <div><b>${ex.length}</b><small>atividade${ex.length===1?"":"s"} feita${ex.length===1?"":"s"}</small></div>
         <div><b>${pr.length}</b><small>programada${pr.length===1?"":"s"}</small></div>
         <div><b>${num(mm)} mm</b><small>chuva ${c?"desde o plantio":"na safra"}</small></div>
-        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} ${L?"nesta lavoura":"no talhão"}${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}${corrT>0.5?` · calcário/gesso (${brl(corrT)}) fora: é custo geral, dividido em ${window.corr.n()} safra${window.corr.n()>1?"s":""}`:""}</small></div>
+        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} ${L?"nesta lavoura":"no talhão"}${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}${corrT>0.5?` · correção de solo (${brl(corrT)}) fora: é custo geral, dividido em ${window.corr.n()} safra${window.corr.n()>1?"s":""}`:""}</small></div>
       </div>
       ${Object.keys(porTipo).length?`<p class="note ct-tipos">${Object.entries(porTipo).map(([k,n])=>`${esc(TIPOS[k]?.label||k)}: <b>${n}</b>`).join(" · ")}</p>`:""}
       ${window.rotBloco?.(t)||""}
