@@ -1,0 +1,37 @@
+/* Calcário e gesso (corretivos de solo) — v151
+   Pedido do Luis: o calcário vale por 3 safras e é custo GERAL da propriedade (não do talhão onde caiu).
+   Nos resultados (Resultado da safra, Resultado de cada lavoura, custo da semente própria) o valor dos
+   produtos corretivos de uma aplicação executada sai do talhão/cultura e vira custo geral, dividido em
+   N safras (padrão 3, Financeiro → Resultado da safra), a partir da safra da aplicação.
+   O lançamento continua gravando o custo inteiro (estoque e histórico não mudam). */
+(()=>{
+  const CORR_RE=/calc[aá]r(?:i|e)o|\bgesso\b|dolom[ií]tic|calcita/i;
+  const n=()=>Math.max(1,Math.round(Number(window.finCorrN?.())||3));
+  const est=p=>{try{return (p.produtoId&&(typeof estoque!=="undefined"?estoque:[]).find(e=>e.id===p.produtoId))||(typeof prodEstoque==="function"?prodEstoque(p.nome):null)}catch{return null}};
+  // produto da linha é corretivo? pela classe do estoque ou pelo nome
+  const eh=p=>{if(!p) return false; const e=est(p); return /Corretivo/i.test(e?.classe||"")||CORR_RE.test(p.nome||"")||CORR_RE.test(e?.comercial||"")};
+  const exec=r=>r&&r.situacao!=="programada";
+  // custo/ha dos corretivos do lançamento (líquido do desconto do contrato, como o resto dos resultados)
+  const ha=r=>{if(!r||r.tipo==="chuva") return 0; let s=0; for(const p of r.campos?.produtos||[]) if(eh(p)) s+=Number(p.custoHaLiq??p.custoHa)||0; return s};
+  const hb=r=>{if(!r||r.tipo==="chuva") return 0; let s=0; for(const p of r.campos?.produtos||[]) if(eh(p)) s+=Number(p.custoHa)||0; return s}; // sem desconto
+  const area=r=>(r.talhoes||[]).reduce((s,t)=>s+(Number(r.areas?.[t])||(typeof haDe==="function"?haDe(t):0)),0);
+  // lançamentos com corretivo: {r, sy0 (safra da aplicação), tot, ha}
+  let cache=null, cacheKey=null;
+  function lista(){
+    const regs=typeof registros!=="undefined"?registros:[];
+    const k=regs.length+"|"+n()+"|"+(typeof estoque!=="undefined"?estoque.length:0);
+    if(cache&&cacheKey===k&&cache.regs===regs) return cache.l;
+    const l=[]; for(const r of regs) if(exec(r)){const h=ha(r); if(h>0.004) l.push({r,sy0:safraDe(r.data),ha:h,tot:h*area(r)})}
+    cache={regs,l}; cacheKey=k; return l;
+  }
+  // quanto dos corretivos aplicados entra como custo geral na safra sy (e de quais lançamentos)
+  function daSafra(sy){const N=n(); const it=[]; let tot=0;
+    for(const x of lista()) if(sy>=x.sy0&&sy<x.sy0+N){const v=x.tot/N; tot+=v; it.push({...x,v,k:sy-x.sy0+1,N})}
+    return {tot,it}}
+  window.corr={eh,ha,hb,area,lista,daSafra,n,RE:CORR_RE,
+    // texto curto para o lançamento
+    txt:r=>{const h=ha(r); if(!(h>0.004)) return ""; const N=n(), s=safraDe(r.data);
+      return N>1?`${brl(h*area(r))}, custo geral da propriedade (não só deste talhão), dividido em ${N} safras: ${safraLab(s)} a ${safraLab(s+N-1)}`:`${brl(h*area(r))}, custo geral da propriedade na safra ${safraLab(s)}`}};
+  // aparece em cada lançamento (Histórico, tela do talhão, planilha, Perguntar)
+  if(typeof linhaCampos==="function"){const o=linhaCampos; linhaCampos=function(r){const cs=o.apply(this,arguments)||[]; try{const t=window.corr.txt(r); if(t) cs.push({k:"Calcário/gesso",v:t})}catch{} return cs}}
+})();

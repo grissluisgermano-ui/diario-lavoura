@@ -15,7 +15,7 @@ const fnAnx=anxCampo(document.getElementById("fn-anx"));  // foto ou PDF da nota
    custo (custo da lavoura) · invest (investimento, fora do custo) · financ (só os juros são custo) ·
    familia (contas com a família, fora do custo) · pecuaria (separada da lavoura) · receita · naoreceita (empréstimo recebido) */
 const CAT_PADRAO={
-  pagar:[["defensivos","Defensivos","custo"],["fertilizantes","Fertilizantes e corretivos","custo"],["sementes","Sementes","custo"],["insumos","Insumos (outros)","custo"],
+  pagar:[["defensivos","Defensivos","custo"],["fertilizantes","Fertilizantes","custo"],["corretivos","Corretivos de solo (calcário, gesso)","custo"],["sementes","Sementes","custo"],["insumos","Insumos (outros)","custo"],
     ["combustivel","Combustível","custo"],["manutencao","Manutenção de máquinas e equipamentos","custo"],["benfeitorias","Manutenção de benfeitorias","custo"],
     ["maoobra","Salários, ordenados e comissões","custo"],["prolabore","Pró-labore","custo"],["medtrab","Medicina do trabalho","custo"],
     ["arrendamento","Arrendamento","custo"],["servicos","Serviços terceirizados (frete, colheita…)","custo"],["impostos","Impostos (Funrural, FGTS, DARF, ITR…)","custo"],
@@ -27,11 +27,11 @@ const CAT_PADRAO={
     ["familia_r","Recebido da família / empréstimo","familia"],["animais_r","Venda de animais","pecuaria"]]};
 const PAPEIS={pagar:{custo:"Custo da lavoura",invest:"Investimento (fora do custo)",financ:"Financiamento: só os juros são custo",familia:"Contas com a família (fora do custo)",pecuaria:"Pecuária (separada da lavoura)",repasse:"Repasse a terceiros (fora do custo)"},
   receber:{receita:"Receita da lavoura",naoreceita:"Não é receita (empréstimo)",familia:"Contas com a família",pecuaria:"Pecuária"}};
-const CURTO={defensivos:"Defensivos",fertilizantes:"Fertilizantes",sementes:"Sementes",insumos:"Insumos",combustivel:"Combustível",manutencao:"Manutenção",benfeitorias:"Benfeitorias",
+const CURTO={defensivos:"Defensivos",fertilizantes:"Fertilizantes",corretivos:"Calcário e gesso",sementes:"Sementes",insumos:"Insumos",combustivel:"Combustível",manutencao:"Manutenção",benfeitorias:"Benfeitorias",
   maoobra:"Salários e comissões",prolabore:"Pró-labore",medtrab:"Medicina do trabalho",arrendamento:"Arrendamento",servicos:"Serviços",impostos:"Impostos",capital:"Cota capital",impveiculo:"Imposto de veículo",
   seguro:"Seguros",energia:"Luz",comunicacao:"Telefone e internet",outras_d:"Despesas diversas",repasse:"Repasse aos funcionários",financ:"Juros de financiamentos",consorcio:"Consórcio",investimento:"Máquinas e implementos",
   familia_pai:"Finanças Nestor Griss",emprestimo:"Empréstimos",animais:"Animais",graos:"Venda de grãos",outras_r:"Outras receitas",financ_r:"Financiamento recebido",familia_r:"Recebido da família",animais_r:"Venda de animais"};
-const INSUMO_CATS=new Set(["defensivos","fertilizantes","sementes","insumos"]);
+const INSUMO_CATS=new Set(["defensivos","fertilizantes","corretivos","sementes","insumos"]);
 /* lista em uso: a salva em config/financeiro.categorias (editável) ou a padrão */
 function cats(nat){
   const sal=fnCfg.categorias?.[nat];
@@ -43,7 +43,9 @@ const papel=k=>catInfo(k)?.papel||"custo";
 /* Categoria da nota pela classe do produto no estoque ou pela descrição */
 function classeCat(classe,desc){
   const c=String(classe||""), d=norm(desc);
-  if(/Fertilizante|Corretivo/.test(c)) return "fertilizantes";
+  if(/Corretivo/.test(c)) return "corretivos";
+  if(/Fertilizante/.test(c)) return "fertilizantes";
+  if(/\b(calcario|calcareo|gesso|dolomitico|calcita)\b/.test(d)) return "corretivos";
   if(/Semente|Inoculante/.test(c)) return "sementes";
   if(/Herbicida|Fungicida|Inseticida|Acaricida|Nematicida|Adjuvante|Tratamento/.test(c)) return "defensivos";
   if(/^(ste |semente)|\bsemente\b|\bsoja\b.*\b(ipro|i2x|rr|tsi)\b|\bmilho\b.*\b(vyh|pro|tsi)\b/.test(d)) return "sementes";
@@ -78,7 +80,7 @@ const DESC_CLS=[["defensivos","Defensivos"],["fertilizantes","Fertilizantes e co
 const contratoCfg=c=>c?(fnCfg.contratos||{})[c]||null:null;
 // contrato já pago inteiro (botão "Pagar o contrato" do relatório): notas que chegarem depois são retirada já paga
 const contratoQuitado=c=>{if(!c) return false; const n=String(c).replace(/\D/g,""); return Object.entries(fnCfg.contratos||{}).some(([k,v])=>v?.quitado&&(k===c||(n&&k.replace(/\D/g,"")===n)))};
-const clsDesc=k=>["defensivos","fertilizantes","sementes"].includes(k)?k:"insumos";
+const clsDesc=k=>k==="corretivos"?"fertilizantes":["defensivos","fertilizantes","sementes"].includes(k)?k:"insumos";
 function pctContrato(c,itens,catPadrao){
   const k=contratoCfg(c); if(!k) return 0;
   // "outros insumos" sem % próprio = desconto dos químicos (a cooperativa dá o desconto de químicos em tudo que não é adubo nem semente, ex. regulador)
@@ -427,7 +429,10 @@ async function jaPago(p,conta,data){
   if(p.chave) b.chave=p.chave;
   await db.collection("fin_lanc").add(b);
 }
-const cfgDoc=()=>({inicio:fnCfg.inicio||null,ignorados:fnCfg.ignorados||[],categorias:fnCfg.categorias||null,recorrentes:fnCfg.recorrentes||[],apelidos:fnCfg.apelidos||{},contratos:fnCfg.contratos||{}});
+const cfgDoc=()=>({inicio:fnCfg.inicio||null,ignorados:fnCfg.ignorados||[],categorias:fnCfg.categorias||null,recorrentes:fnCfg.recorrentes||[],apelidos:fnCfg.apelidos||{},contratos:fnCfg.contratos||{},corretivoSafras:fnCfg.corretivoSafras??null});
+/* calcário/gesso: custo geral dividido em N safras (v151) */
+const corrN=()=>Math.max(1,Math.min(6,Math.round(Number(fnCfg.corretivoSafras)||3)));
+window.finCorrN=corrN;
 async function salvaCfg(mud){fnCfg={...fnCfg,...mud}; await db.collection("config").doc("financeiro").set(cfgDoc())}
 function iniEditar(){
   const box=$("#fn-pend-txt");
@@ -888,12 +893,21 @@ window.finCustoCultura=function(sy,cult){
   const naSR=r=>(typeof safraReg==="function"?safraReg(r):safraDe(r.data))===sy, cultR=r=>typeof culturaReg==="function"?culturaReg(r):r.campos?.cultura;
   let insReg=0, temReg=false;
   for(const r of registros) if(!ehProg(r)&&naSR(r)&&r.custoHa>0){temReg=true; if(nc(cultR(r))!==cult) continue;
-    for(const t of r.talhoes||[]) insReg+=(Number(r.custoHaLiq??r.custoHa)||0)*(Number(r.areas?.[t])||haDe(t))}
+    const h=Math.max(0,(Number(r.custoHaLiq??r.custoHa)||0)-(window.corr?.ha(r)||0)); // calcário/gesso vai para o geral (abaixo)
+    for(const t of r.talhoes||[]) insReg+=h*(Number(r.areas?.[t])||haDe(t))}
+  const corrS=window.corr?window.corr.daSafra(sy):{tot:0,it:[]}, corrReg=(window.corr?.lista().length||0)>0;
   const x={ins:temReg?insReg:0,dir:0,ger:0}; let geral=0; const det={ins:[],dir:[],ger:[]};
+  if(corrS.tot>0){geral+=corrS.tot; for(const c of corrS.it) det.ger.push({id:null,data:c.r.data,descricao:`Calcário/gesso aplicado (parte ${c.k} de ${c.N})`,pessoa:"",categoria:"Calcário e gesso",valor:c.v,como:"geral",status:"pago"})}
+  // calcário/gesso comprado (sem registros): geral, dividido em N safras
+  if(!corrReg) for(const l of fnLanc) if(l.natureza==="pagar"){const s0=safraLanc(l); if(sy<s0||sy>=s0+corrN()) continue;
+    const its=(l.itens||[]).filter(i=>Number(i.valor)>0), tot=its.reduce((t,i)=>t+Number(i.valor),0);
+    const fr=l.categoria==="corretivos"&&!its.some(i=>i.cat&&i.cat!=="corretivos"&&i.cat!=="__est")?1:tot>0?its.filter(i=>(i.cat&&i.cat!=="__est"?i.cat:l.categoria)==="corretivos").reduce((t,i)=>t+Number(i.valor),0)/tot:0;
+    const v=vp(l)*fr/corrN(); if(v>0){geral+=v; det.ger.push({id:l.id,data:l.competencia||l.vencimento,descricao:l.descricao,pessoa:l.pessoa,categoria:"Calcário e gesso",valor:v,como:`geral, 1/${corrN()} por safra`,status:l.status})}}
   for(const l of lan){
     const its=(l.itens||[]).filter(i=>Number(i.valor)>0), tot=its.reduce((t,i)=>t+Number(i.valor),0);
     const parts=its.some(i=>i.cat&&i.cat!==l.categoria&&i.cat!=="__est")?Object.entries(its.reduce((g,i)=>{const c=i.cat&&i.cat!=="__est"?i.cat:l.categoria; g[c]=(g[c]||0)+Number(i.valor); return g},{})).map(([c,v])=>[c,v/tot]):[[l.categoria,1]];
     for(const [catg,fr] of parts){
+      if(catg==="corretivos") continue; // calcário/gesso: tratado acima (dividido em N safras)
       const pp=papel(catg); if(["invest","familia","pecuaria","receita","naoreceita","repasse"].includes(pp)) continue;
       let v=vp(l)*fr; if(pp==="financ") v=jurosDe(l)*fr; if(!(v>0)) continue;
       const ins=INSUMO_CATS.has(catg); if(ins&&temReg) continue;
@@ -1541,7 +1555,9 @@ function renderSafra(){
   const partes=l=>{const its=(l.itens||[]).filter(i=>Number(i.valor)>0); if(l.natureza!=="pagar"||!its.some(i=>i.cat&&i.cat!==l.categoria&&i.cat!=="__est")) return [[l,1]];
     const tot=its.reduce((t,i)=>t+Number(i.valor),0), g={}; for(const i of its){const c=i.cat&&i.cat!=="__est"?i.cat:l.categoria; g[c]=(g[c]||0)+Number(i.valor)}
     return Object.entries(g).map(([c,v])=>[{...l,categoria:c},v/tot])};
+  {const N=corrN(), sel=$("#rs-corr"); if(sel&&sel.dataset.n!==String(N)){sel.innerHTML=[1,2,3,4,5,6].map(k=>`<option value="${k}"${k===N?" selected":""}>${k===1?"1 safra (sem dividir)":k+" safras"}</option>`).join(""); sel.dataset.n=String(N)}}
   for(const l0 of lan) for(const [l,fr] of partes(l0)){
+    if(l.natureza==="pagar"&&l.categoria==="corretivos") continue; // calcário/gesso: entra abaixo, dividido em N safras
     const pp=papel(l.categoria), v=vp(l0)*fr;
     if(l.natureza==="receber"){
       if(pp==="receita"){ if(l.categoria==="graos"&&(/^grv?\|/.test(String(l.origem||""))||vendas.some(m=>Math.abs(m.valorTotal-v)<=m.valorTotal*.01&&Math.abs(dias(m.data,l.competencia||l.vencimento))<=5))) continue; // já contada pela venda do Diário
@@ -1556,6 +1572,9 @@ function renderSafra(){
     let c=v; if(pp==="financ"){const j=jurosDe(l); fora.amort+=v-j; c=j; if(l.juros==null) semJuros++}
     if(c>0){cat[l.categoria]=(cat[l.categoria]||0)+c; custos.push({l,v:c})}
   }
+  // calcário/gesso comprado: custo geral dividido em N safras a partir da safra da nota (sem talhão nem cultura)
+  for(const l0 of fnLanc) if(l0.natureza==="pagar"){const s0=safraLanc(l0); if(sy<s0||sy>=s0+corrN()) continue;
+    for(const [l,fr] of partes(l0)) if(l.categoria==="corretivos"){const c=vp(l0)*fr/corrN(); if(c>0){cat.corretivos=(cat.corretivos||0)+c; custos.push({l:{...l,cultura:null,talhoes:[]},v:c,corr:true})}}}
   // preço médio por cultura (desta safra; se não houver, de todas as vendas)
   const preco=c=>{const f=a=>{const v=a.filter(m=>nc(m.cultura)===c&&Number(m.valorTotal)>0); const sc=v.reduce((t,m)=>t+m.sacas,0); return sc>0?v.reduce((t,m)=>t+Number(m.valorTotal),0)/sc:null};
     return f(vendas)??f(grMovs().filter(m=>m.tipo==="venda"))};
@@ -1588,14 +1607,17 @@ function renderSafra(){
   /* ---- insumos: aplicados (registros) quando houver; senão as compras do Financeiro ---- */
   const insReg={}, insRegC={};
   const naSR=r=>(typeof safraReg==="function"?safraReg(r):safraDe(r.data))===sy, cultR=r=>typeof culturaReg==="function"?culturaReg(r):r.campos?.cultura;
-  for(const r of registros) if(!ehProg(r)&&naSR(r)&&r.custoHa>0){const c=nc(cultR(r));
-    for(const t of r.talhoes||[]){const v=(Number(r.custoHaLiq??r.custoHa)||0)*(Number(r.areas?.[t])||haDe(t)); insReg[t]=(insReg[t]||0)+v; if(c) insRegC[c]=(insRegC[c]||0)+v}}
-  const usaReg=Object.keys(insReg).length>0;
+  const corrHa=r=>window.corr?.ha(r)||0;
+  for(const r of registros) if(!ehProg(r)&&naSR(r)&&r.custoHa>0){const c=nc(cultR(r)), h=(Number(r.custoHaLiq??r.custoHa)||0)-corrHa(r);
+    for(const t of r.talhoes||[]){const v=Math.max(0,h)*(Number(r.areas?.[t])||haDe(t)); insReg[t]=(insReg[t]||0)+v; if(c) insRegC[c]=(insRegC[c]||0)+v}}
+  const corrS=window.corr?window.corr.daSafra(sy):{tot:0,it:[]};
+  const usaReg=Object.keys(insReg).length>0, corrReg=(window.corr?.lista().length||0)>0; // calcário: pelas aplicações se houver alguma; senão pelas compras
   /* ---- distribui cada custo: talhões marcados → cultura marcada → geral (rateio) ---- */
   const T={}, C={}; for(const t of TALHOES) T[t.n]={ins:0,dir:0,ger:0}; for(const c of Object.keys(plant)) C[c]={ins:0,dir:0,ger:0};
   if(usaReg){for(const [t,v] of Object.entries(insReg)) if(T[t]) T[t].ins+=v; for(const [c,v] of Object.entries(insRegC)) (C[c]??={ins:0,dir:0,ger:0}).ins+=v}
-  let geral=0, geralIns=0;
-  for(const {l,v} of custos){
+  let geral=0, geralIns=corrReg?corrS.tot:0; // calcário/gesso aplicado: custo geral, a parte desta safra
+  for(const {l,v,corr} of custos){
+    if(corr){if(!corrReg) geralIns+=v; continue}
     const ins=INSUMO_CATS.has(l.categoria); if(ins&&usaReg) continue;
     const campo=ins?"ins":"dir", ts=(l.talhoes||[]).filter(t=>T[t]), c=nc(l.cultura);
     if(c) (C[c]??={ins:0,dir:0,ger:0})[campo]+=v;
@@ -1620,7 +1642,7 @@ function renderSafra(){
     <tfoot><tr><td>Total</td><td>${num(tc.a)}</td><td>${brlC(tc.i)}</td><td>${brlC(tc.d)}</td>${rateio?`<td>${brlC(tc.g)}</td>`:""}<td>–</td><td>${num(tc.sc)}</td><td>–</td><td>${brlC(tc.r)}</td><td class="${tc.r-tc.i-tc.d-tc.g<0?"fn-neg":""}">${brlC(tc.r-tc.i-tc.d-tc.g)}</td></tr></tfoot>`:
     `<tbody><tr><td class="empty" style="text-align:center;white-space:normal">Nenhum plantio, colheita ou lançamento com cultura nesta safra.</td></tr></tbody>`;
   const semCult=receita-Object.values(recCult).reduce((t,v)=>t+v,0);
-  $("#rsf-cult-nota").textContent=`Insumos: ${usaReg?"o que foi aplicado (registros executados)":"compras de defensivos, fertilizantes e sementes do Financeiro (sem registros de aplicação nesta safra)"}. Diretos: lançamentos com a cultura ou o talhão marcado no destino. ${rateio?`Gerais: o que não tem destino (${brlC(geral+geralIns)}), dividido pela área plantada de cada cultura.`:"Custos sem destino não divididos."}${semCult>0.5?` ${brlC(semCult)} de receita sem cultura identificada fica só no total.`:""}`;
+  $("#rsf-cult-nota").textContent=`Insumos: ${usaReg?"o que foi aplicado (registros executados)":"compras de defensivos, fertilizantes e sementes do Financeiro (sem registros de aplicação nesta safra)"}. Diretos: lançamentos com a cultura ou o talhão marcado no destino. ${rateio?`Gerais: o que não tem destino (${brlC(geral+geralIns)}), dividido pela área plantada de cada cultura.`:"Custos sem destino não divididos."}${semCult>0.5?` ${brlC(semCult)} de receita sem cultura identificada fica só no total.`:""}${(corrReg?corrS.tot:cat.corretivos||0)>0.5?` Calcário e gesso: custo geral da propriedade, ${corrN()>1?`dividido em ${corrN()} safras a partir da aplicação`:"na safra da aplicação"} — nesta safra ${brlC(corrReg?corrS.tot:cat.corretivos)}${corrReg&&corrS.it.length?` (${corrS.it.map(x=>`${brDate(x.r.data)}: parte ${x.k} de ${x.N}`).join("; ")})`:""}, dentro dos Insumos e rateado pela área.`:""}`;
   /* ---- fora do custo ---- */
   const fr=[...Object.entries(fora.invest).map(([k,v])=>[catNome(k),v,"Investimento: entra no patrimônio, não no custo da safra"]),
     fora.amort>0?["Amortização de financiamentos",fora.amort,"Parte da parcela que paga a dívida (os juros estão no custo)"]:null,
@@ -1796,6 +1818,7 @@ $("#fn-conta-form").addEventListener("submit",async ev=>{
 ["#lc-per","#lc-conta","#lc-tit"].forEach(s=>$(s).addEventListener("change",renderCaixa));
 $("#lc-xlsx").onclick=lcPlanilha;
 ["#rs-safra","#rs-rateio"].forEach(s=>$(s).addEventListener("change",renderSafra));
+$("#rs-corr")?.addEventListener("change",async e=>{await salvaCfg({corretivoSafras:+e.target.value}); renderSafra(); window.rlvRefaz?.()});
 addEventListener("resize",()=>{if(visivel("fin_resumo")) window.finAgenda()});
 fnReset();
 if(typeof col!=="undefined"&&col) window.finInicia(); // o banco já abriu antes deste arquivo carregar

@@ -1344,6 +1344,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="filters">
       <div class="field"><label for="rs-safra">Safra</label><select id="rs-safra"></select></div>
       <div class="field"><label for="rs-rateio">Custos gerais por talhão</label><select id="rs-rateio"><option value="area">Dividir pela área</option><option value="">Não dividir</option></select></div>
+      <div class="field"><label for="rs-corr">Calcário e gesso: dividir em</label><select id="rs-corr"></select></div>
     </div>
     <div id="rsf-alertas" class="alertas"></div>
     <div class="pn-kpis" id="rsf-kpis"></div>
@@ -4989,7 +4990,7 @@ function renderPainel(){
     cls[c]=(cls[c]||0)+p.custoHa*areaT(r)}
   hbars("pn-classe",Object.entries(cls).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v),{fmt:brlC,cor:"--s1"});
   // por talhão
-  const tc=TALHOES.filter(t=>!ft||t.n===ft).map(t=>{const v=exec.filter(r=>r.custoHa>0&&(r.talhoes||[]).includes(t.n)).reduce((s,r)=>s+(Number(r.custoHa)||0)*(Number(r.areas?.[t.n])||haDe(t.n)),0);
+  const tc=TALHOES.filter(t=>!ft||t.n===ft).map(t=>{const v=exec.filter(r=>r.custoHa>0&&(r.talhoes||[]).includes(t.n)).reduce((s,r)=>s+Math.max(0,(Number(r.custoHa)||0)-(window.corr?.hb(r)||0))*(Number(r.areas?.[t.n])||haDe(t.n)),0); // calcário/gesso: custo geral (fora do talhão)
     return {l:t.n,v:v/t.ha,extra:`${brl(v)} em ${num(t.ha)} ha`}});
   hbars("pn-tal-custo",tc,{fmt:v=>brl(v),cor:"--s1"});
   const porTal={}; for(const p of prod){const k=p.talhao+(fc?"":" · "+p.cultura);(porTal[k]??={sc:0,a:0}); porTal[k].sc+=p.sacas; porTal[k].a+=p.area}
@@ -5594,6 +5595,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
 <script src="vinculo.js"></script>
 <script src="mapa.js"></script>
 <script src="ciclo.js"></script>
+<script src="corretivo.js"></script>
 <script src="rotacao.js"></script>
 <script src="resultado-lavoura.js"></script>
 <script src="contrato-rel.js"></script>

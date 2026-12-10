@@ -92,7 +92,9 @@
         const n=1+outras.filter(M=>!(L.pai&&M.pai===L.pai)&&ts.some(t=>M.talhoes.includes(t))&&M.inicio<=r.data&&(!M.fim||M.fim>=r.data)).length;
         fr=1/n; if(n>1) obs=`sem cultura informada: dividido entre ${n} lavouras`;
       }
-      const v=ts.reduce((a,t)=>a+(Number(r.custoHaLiq??r.custoHa)||0)*Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)*fr;
+      const ch=window.corr?.ha(r)||0; // calcário/gesso: vai para os custos gerais, dividido em safras
+      const v=ts.reduce((a,t)=>a+Math.max(0,(Number(r.custoHaLiq??r.custoHa)||0)-ch)*Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)*fr;
+      if(ch>0.004) obs=[obs,`sem o calcário/gesso (${brl(ch)}/ha), que entra nos custos gerais`].filter(Boolean).join(" · ");
       ativ.push({r,ts,v,obs});
     }
     for(const r of L.cols) ativ.push({r,ts:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)),v:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)).reduce((a,t)=>a+(Number(r.custoHaLiq??r.custoHa)||0)*areaT(r,t),0),obs:""});
@@ -137,6 +139,9 @@
         const a0=`${sy}-07-01`, ap=ls.reduce((m,M)=>M.inicio<m?M.inicio:m,"9999"), semReg=ap>a0?Math.min(365,dias(a0,ap))*(areaProp()||0):0;
         totHD[sy]=ls.reduce((a,M)=>a+haDias(M,sy),0)+semReg; meuHD[sy]=meus.reduce((a,M)=>a+haDias(M,sy),0); semRegHD[sy]=semReg}
       return totHD[sy]>0?v*meuHD[sy]/totHD[sy]:0};
+    const corrReg=(window.corr?.lista().length||0)>0;
+    // calcário/gesso aplicado (qualquer talhão): custo geral da propriedade, 1/N em cada safra a partir da aplicação
+    if(window.corr){const N=window.corr.n(); for(const c of window.corr.lista()) for(let k=0;k<N;k++){const p=parteGeral(c.tot/N,`${c.sy0+k}-07-01`); if(p>0.005){ger.push({corr:c,d:c.r.data,v:p,tot:c.tot,corrK:k+1,corrN:N,sy:c.sy0+k}); gerT+=p}}}
     if(F){
       for(const l of F.lanc()){
         if(l.natureza!=="pagar") continue;
@@ -146,6 +151,9 @@
         const org=String(l.origem||"");
         if(org.startsWith("nfv|")){ // imposto retido numa venda de grãos
           const ch=org.slice(4); if(vendaIds.has("nfv_"+ch)){const q=v*parte; dir.push({l,d,v:q,como:"retido na venda"+(parte<1?` (parte desta variedade: ${num(parte*100)}%)`:"")}); dirT+=q} continue}
+        if(l.categoria==="corretivos"){ // calcário/gesso comprado: geral, dividido em N safras (só se não houver aplicação lançada)
+          if(!corrReg){const N=window.corr?.n()||1, s0=safraDe(d); for(let k=0;k<N;k++){const p=parteGeral(v/N,`${s0+k}-07-01`); if(p>0.005){ger.push({l,d,v:p,tot:v,corrK:k+1,corrN:N}); gerT+=p}}}
+          continue}
         if(F.insumo(l.categoria)&&ins>0) continue; // insumos já estão nas atividades
         const c=nk(l.cultura), ts=(l.talhoes||[]);
         if(c){ if(c===kc&&d>=ini&&(!ate||d<ate)&&(l.safra==null||l.safra===""||+l.safra===L.sy||d<=fim)){const fa=L.pai&&L.pai.area?L.area/L.pai.area:1, q=v*fa; dir.push({l,d,v:q,como:"cultura marcada"+(fa<1?` (pela área: ${num(fa*100)}%)`:"")}); dirT+=q} continue }
@@ -155,7 +163,7 @@
     }
     // arrendamento pago em sacas (Grãos), pelo preço médio das vendas da cultura dele
     const precoDe=cu=>{const v=(typeof graos!=="undefined"?graos:[]).filter(m=>m.tipo==="venda"&&nk(m.cultura)===nk(cu)&&Number(m.valorTotal)>0); const s=v.reduce((a,m)=>a+m.sacas,0); return s?v.reduce((a,m)=>a+Number(m.valorTotal),0)/s:null};
-    const temArrDin=ger.some(g=>g.l.categoria==="arrendamento");
+    const temArrDin=ger.some(g=>g.l?.categoria==="arrendamento");
     if(!temArrDin) for(const m of (typeof graos!=="undefined"?graos:[])) if(m.tipo==="arrendamento"){const pr=precoDe(m.cultura); if(!pr) continue;
       const p=parteGeral(m.sacas*pr,m.data); if(p>0.005){ger.push({arr:m,d:m.data,v:p,tot:m.sacas*pr}); gerT+=p}}
     ger.sort((a,b)=>b.v-a.v); dir.sort((a,b)=>a.d.localeCompare(b.d));
@@ -228,7 +236,7 @@
 
       <h3>Custos gerais rateados <small>${x.ger.length}${x.ger.length?" · "+brC(x.gerT):""}</small></h3>
       <p class="note">Contas sem cultura nem talhão (luz, salários, manutenção, juros, arrendamento…). Os custos gerais de cada safra (julho a junho) são divididos entre todas as lavouras que ocuparam terra naquela safra, pela área × dias de cada uma. ${x.safras.map(z=>`Safra ${safraLab(z.sy)}: ${esc(L.cultura)} ocupou ${num(z.meu)} ha·dia de ${num(z.tot)} ha·dia de todas as lavouras = <b>${num(z.pct*100)}%</b> dos custos gerais${z.sem?` (o período da safra antes dos primeiros registros no app conta como a propriedade toda plantada, com as lavouras que não foram lançadas)`:""}.`).join(" ")} Enquanto a safra não termina, essa parte muda a cada plantio e a cada dia das lavouras que ainda estão no campo. Só entra o que já está lançado no Financeiro.</p>
-      ${x.ger.length?`<div class="rlv-ls">${x.ger.map((g,i)=>g.arr?row(`${brDate(g.d)} · Arrendamento — ${num(g.arr.sacas)} sc de ${esc(g.arr.cultura)}`,`para ${esc(titNome(g.arr.para||"pai"))} · valor pelo preço médio de venda: ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":""):row(`${brDate(g.d)} · ${esc(g.l.descricao||F_cat(g.l.categoria))}`,`${esc([g.l.pessoa,F_cat(g.l.categoria)].filter(Boolean).join(" · "))} · conta de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlfin="${g.l.id}"`)).join("")}</div>
+      ${x.ger.length?`<div class="rlv-ls">${x.ger.map((g,i)=>g.corr?row(`${brDate(g.d)} · Calcário/gesso aplicado — ${esc((g.corr.r.talhoes||[]).join(", "))}`,`parte ${g.corrK} de ${g.corrN} (safra ${safraLab(g.sy)}) · aplicação de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlreg="${g.corr.r.id}"`):g.arr?row(`${brDate(g.d)} · Arrendamento — ${num(g.arr.sacas)} sc de ${esc(g.arr.cultura)}`,`para ${esc(titNome(g.arr.para||"pai"))} · valor pelo preço médio de venda: ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":""):row(`${brDate(g.d)} · ${esc(g.l.descricao||F_cat(g.l.categoria))}`,`${esc([g.l.pessoa,F_cat(g.l.categoria)].filter(Boolean).join(" · "))} · conta de ${brl(g.tot)}`,brl(g.v),"",i>=nGer?"rlv-oculta":"",` data-rlfin="${g.l.id}"`)).join("")}</div>
         ${x.ger.length>nGer?`<button type="button" class="link" id="rlv-mais">Mostrar todas (${x.ger.length})</button><span class="rlv-impr-nota">No PDF e na impressão a lista sai completa.</span>`:""}`:""}
       <p class="note rlv-rod">Gerado em ${brDate(todayISO())} pelo Diário da Lavoura.</p>
     </div>`;

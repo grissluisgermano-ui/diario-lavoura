@@ -303,8 +303,10 @@ function telaTalhao(){
     .sort((a,b)=>a.data.localeCompare(b.data)||String(a.criadoEm).localeCompare(String(b.criadoEm)));
   const ex=rs.filter(exec), pr=rs.filter(r=>!exec(r));
   const ha=haDe(t), areaDe=r=>Number(r.areas?.[t])||ha;
-  const cHa=ex.reduce((a,r)=>a+(Number(r.custoHa)||0),0), cTot=ex.reduce((a,r)=>a+(Number(r.custoHa)||0)*areaDe(r),0);
-  const temLiq=ex.some(r=>r.custoHaLiq!=null), cHaL=ex.reduce((a,r)=>a+(Number(r.custoHaLiq??r.custoHa)||0),0);
+  // calcário/gesso fica fora: é custo geral da propriedade, dividido em safras (corretivo.js)
+  const kb=r=>window.corr?.hb(r)||0, kl=r=>window.corr?.ha(r)||0, corrT=ex.reduce((a,r)=>a+kb(r)*areaDe(r),0);
+  const cHa=ex.reduce((a,r)=>a+Math.max(0,(Number(r.custoHa)||0)-kb(r)),0), cTot=ex.reduce((a,r)=>a+Math.max(0,(Number(r.custoHa)||0)-kb(r))*areaDe(r),0);
+  const temLiq=ex.some(r=>r.custoHaLiq!=null), cHaL=ex.reduce((a,r)=>a+Math.max(0,(Number(r.custoHaLiq??r.custoHa)||0)-kl(r)),0);
   const pHa=pr.reduce((a,r)=>a+(Number(r.custoHa)||0),0);
   const chIni=c?c.p.data:ini, chFim=fim||hoje;
   const mm=registros.filter(r=>r.tipo==="chuva"&&r.data>=chIni&&r.data<=chFim&&(!(r.talhoes||[]).length||tem(r,t))).reduce((a,r)=>a+(Number(r.campos?.mm)||0),0);
@@ -326,7 +328,7 @@ function telaTalhao(){
         <div><b>${ex.length}</b><small>atividade${ex.length===1?"":"s"} feita${ex.length===1?"":"s"}</small></div>
         <div><b>${pr.length}</b><small>programada${pr.length===1?"":"s"}</small></div>
         <div><b>${num(mm)} mm</b><small>chuva ${c?"desde o plantio":"na safra"}</small></div>
-        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} ${L?"nesta lavoura":"no talhão"}${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}</small></div>
+        <div><b>${brl(cHa)}/ha</b><small>insumos aplicados · ${brl(cTot)} ${L?"nesta lavoura":"no talhão"}${temLiq?` · com desconto ${brl(cHaL)}/ha`:""}${pHa?` · + ${brl(pHa)}/ha programado`:""}${corrT>0.5?` · calcário/gesso (${brl(corrT)}) fora: é custo geral, dividido em ${window.corr.n()} safra${window.corr.n()>1?"s":""}`:""}</small></div>
       </div>
       ${Object.keys(porTipo).length?`<p class="note ct-tipos">${Object.entries(porTipo).map(([k,n])=>`${esc(TIPOS[k]?.label||k)}: <b>${n}</b>`).join(" · ")}</p>`:""}
       ${window.rotBloco?.(t)||""}
