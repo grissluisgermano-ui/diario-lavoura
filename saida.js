@@ -5,8 +5,8 @@
    — o saldo cai (resumoProd, saldoNaData, gruposEmb já somam as entradas) e o custo médio não muda (só entradas com valor > 0).
    Venda cria no Financeiro uma conta a receber (fin_lanc, origem "es|<produto>|<sid>"), já recebida na conta escolhida ou em aberto. */
 (function(){
-  const TIPOS={venda:"Venda",animais:"Uso nos animais",uso:"Outro uso (fora da lavoura)",perda:"Perda / descarte",doacao:"Doação"};
-  const ICO={venda:"💰",animais:"🐄",uso:"↗",perda:"🗑",doacao:"🎁"};
+  const TIPOS={inventario:"Acerto da contagem do galpão",venda:"Venda",animais:"Uso nos animais",uso:"Outro uso (fora da lavoura)",perda:"Perda / descarte",doacao:"Doação"};
+  const ICO={inventario:"📋",venda:"💰",animais:"🐄",uso:"↗",perda:"🗑",doacao:"🎁"};
   let aberto=null; const rasc={};
   const contas=()=>(window.finColecoes?.().fin_contas||[]);
   const catsR=()=>(window.finCatsReceber?.()||[{k:"outras_r",l:"Outras receitas"}]);
@@ -85,7 +85,7 @@
   }
 
   /* linha da saída na lista de entradas do produto */
-  window.saiLinha=(e,x,i)=>`<div class="ent ent-sai"><span>${x.data?brDate(x.data):"–"}</span><span>${ICO[x.saida]||"↗"} −${ehEmb(e)?`${numEmb(-x.quantidade)} ${esc(embRot(x.emb,-x.quantidade))}`:`${numP(-x.quantidade)} ${e.unidade}`}</span><span>${x.valorVenda>0?brl(x.valorVenda):x.custoSaida>0?`<small>custo ${brl(x.custoSaida)}</small>`:"–"}</span><button type="button" class="link danger" data-rmsai="${e.id}:${i}">Excluir</button><span class="ent-orig">${esc(TIPOS[x.saida]||"Saída")}${x.destino?` — ${esc(x.destino)}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.finSaida?` · no Financeiro`:""}</span></div>`;
+  window.saiLinha=(e,x,i)=>`<div class="ent ent-sai"><span>${x.data?brDate(x.data):"–"}</span><span>${ICO[x.saida]||"↗"} ${x.quantidade>0?"+":"−"}${ehEmb(e)?`${numEmb(Math.abs(x.quantidade))} ${esc(embRot(x.emb,Math.abs(x.quantidade)))}`:`${numP(Math.abs(x.quantidade))} ${e.unidade}`}</span><span>${x.valorVenda>0?brl(x.valorVenda):x.custoSaida>0?`<small>custo ${brl(x.custoSaida)}</small>`:"–"}</span><button type="button" class="link danger" data-rmsai="${e.id}:${i}">Excluir</button><span class="ent-orig">${esc(TIPOS[x.saida]||"Saída")}${x.destino?` — ${esc(x.destino)}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.finSaida?` · no Financeiro`:""}</span></div>`;
   window.saiBloco=e=>aberto===e.id?form(e):"";
   window.saiBotao=e=>`<button type="button" class="link" data-saibt="${e.id}">${aberto===e.id?"Fechar saída":"↗ Saída / venda"}</button>`;
   window.saiLiga=cont=>{

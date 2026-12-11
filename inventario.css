@@ -1,0 +1,30 @@
+/* Contagem do galpão / inventário (inventario.js) */
+.iv-entra{margin:0 0 10px}
+.iv-cab p{margin:0 0 10px}
+.iv-f{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.iv-f label{display:flex;flex-direction:column;gap:3px;font-size:.85rem;text-transform:none;letter-spacing:normal;font-weight:500}
+.iv-f input[type=date],.iv-f input[type=search]{min-width:11rem}
+.iv-f .iv-so{flex-direction:row;align-items:center;gap:6px;font-weight:400}
+.iv-so input{width:18px;height:18px;margin:0}
+.iv-g .sub-h small{color:var(--muted);font-weight:400}
+.iv-l{display:flex;flex-direction:column}
+.iv-r{display:grid;grid-template-columns:minmax(0,1fr) 5.6rem 6.2rem 5.2rem;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}
+.iv-r:last-child{border-bottom:0}
+.iv-r.mud{background:#fff8e6}
+.iv-n{display:flex;flex-direction:column;min-width:0}
+.iv-n b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.iv-n small,.iv-s small,.iv-c small,.iv-d small{color:var(--muted);font-size:.72rem}
+.iv-s,.iv-d{display:flex;flex-direction:column;text-align:right;font-variant-numeric:tabular-nums;font-size:.9rem}
+.iv-r.neg .iv-s span{color:#b3261e}
+.iv-c{display:flex;flex-direction:column;margin:0;text-transform:none;letter-spacing:normal;font-weight:400}
+.iv-c input{text-align:right;padding:6px 8px;min-height:0}
+.iv-d .mais{color:#1d6b2f;font-weight:600}.iv-d .menos{color:#b3261e;font-weight:600}.iv-d .ok{color:var(--muted)}
+.iv-fim{position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+@media (max-width:520px){.iv-r{grid-template-columns:minmax(0,1fr) 5rem 5.4rem;}.iv-d{grid-column:2/4;flex-direction:row;justify-content:flex-end;gap:6px}.iv-d small{display:none}}
+@media print{
+  body.iv-print>*:not(#iv-tela){display:none!important}
+  body.iv-print #iv-tela{position:static;overflow:visible}
+  body.iv-print .ct-bar,body.iv-print .iv-fim,body.iv-print .iv-f,body.iv-print .iv-d{display:none!important}
+  body.iv-print .iv-r{grid-template-columns:minmax(0,1fr) 6rem 8rem;break-inside:avoid}
+  body.iv-print .iv-c input{border:1px solid #999;color:transparent}
+}

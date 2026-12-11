@@ -35,8 +35,8 @@ function negativo(e){
     for(const p of r.campos?.produtos||[]){ if(!ehDoEstoque(p,e)) continue;
       const f=FATOR[e.unidade]?.[p.unidade], d=doseN(p); if(f!=null&&d>0) ev.push({d:r.data,q:-d*f*areaTotal(r),o:1}) } }
   ev.sort((a,b)=>a.d.localeCompare(b.d)||a.o-b.o);
-  let s=0,min=0,prim=null,tol=0.0005;
-  for(const x of ev){ s+=x.q; if(x.q<0) tol+=-x.q*0.0005; if(s<-tol){ if(!prim) prim=x.d; if(s<min) min=s } }
+  let s=0,min=0,prim=null,tol=0.0005; const L=window.ivUltimo?.(e); // contagem do galpão: antes dela não conta mais
+  for(const x of ev){ s+=x.q; if(x.q<0) tol+=-x.q*0.0005; if(L&&x.d<L) continue; if(s<-tol){ if(!prim) prim=x.d; if(s<min) min=s } }
   return prim?{data:prim,falta:-min}:null;
 }
 
@@ -45,6 +45,7 @@ function negRegs(e){
   const out=[];
   for(const r of registros){ if(ehProg(r)) continue;
     const p=(r.campos?.produtos||[]).find(p=>ehDoEstoque(p,e)); if(!p) continue;
+    const L=window.ivUltimo?.(e); if(L&&r.data<L) continue;
     if(saldoNaData(e,r.data)>=-folga(doseN(p)*(FATOR[e.unidade]?.[p.unidade]||0)*areaTotal(r))) continue;
     const d=doseN(p), a=areaTotal(r);
     const m=typeof melhorNaData==="function"?melhorNaData(e,r.data,x=>{const f=FATOR[x.unidade]?.[p.unidade]; return f!=null&&d>0?d*f*a:null}):null;
@@ -192,6 +193,7 @@ function soltos(){
   const m=new Map();
   for(const r of registros) for(const p of r.campos?.produtos||[]){
     if(!p.nome||p.produtoId&&estoque.some(e=>e.id===p.produtoId)) continue;
+    if(r.origem==="aegro"&&!p.produtoId) continue; // importado do Aegro com "Não controlar no estoque" escolhido na conferência
     if(prodEstoque(p.nome)) continue;
     const k=norm(p.nome); if(!k||ignorados.has(k)) continue;
     const g=m.get(k)||{k,nome:p.nome,regs:new Set(),uns:new Set()}; g.regs.add(r.id); g.uns.add(p.unidade); m.set(k,g);

@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="mapa.css">
 <link rel="stylesheet" href="ciclo.css">
 <link rel="stylesheet" href="aegro-atv.css">
+<link rel="stylesheet" href="inventario.css">
 <link rel="stylesheet" href="resultado-lavoura.css">
 <link rel="stylesheet" href="contrato-rel.css">
 <link rel="stylesheet" href="regulagens.css">
@@ -2320,7 +2321,7 @@ function resumoProd(prod){
       valorSaldo:gs.reduce((t,g)=>t+(g.custo!=null?Math.max(g.saldo,0)*g.custo:0),0)};
   }
   const ent=prod.entradas||[];
-  const entrou=ent.filter(x=>!x.saida).reduce((s,x)=>s+(Number(x.quantidade)||0),0), saiu=ent.filter(x=>x.saida).reduce((s,x)=>s-(Number(x.quantidade)||0),0); // saída sem atividade (venda, uso nos animais…): saida.js
+  const entrou=ent.filter(x=>!x.saida).reduce((s,x)=>s+(Number(x.quantidade)||0),0), saiu=ent.filter(x=>x.saida&&x.saida!=="inventario").reduce((s,x)=>s-(Number(x.quantidade)||0),0), acerto=ent.filter(x=>x.saida==="inventario").reduce((s,x)=>s+(Number(x.quantidade)||0),0); // acerto da contagem do galpão: inventario.js // saída sem atividade (venda, uso nos animais…): saida.js
   const comValor=ent.filter(x=>Number(x.valorTotal)>0);
   const qv=comValor.reduce((s,x)=>s+(Number(x.quantidade)||0),0), vv=comValor.reduce((s,x)=>s+Number(x.valorTotal),0);
   const custo=qv>0?vv/qv:null;
@@ -2336,8 +2337,8 @@ function resumoProd(prod){
     if(f==null||!(d>0)){semConv++;continue}
     usado+=d*f*areaTotal(r);
   }
-  const saldo=entrou-saiu-usado;
-  return {entrou,saiu,usado,saldo,programado,disponivel:saldo-programado,custo,custoLiq,usos,semConv,valorSaldo:custo!=null?Math.max(saldo,0)*custo:0};
+  const saldo=entrou-saiu+acerto-usado;
+  return {entrou,saiu,acerto,usado,saldo,programado,disponivel:saldo-programado,custo,custoLiq,usos,semConv,valorSaldo:custo!=null?Math.max(saldo,0)*custo:0};
 }
 /* ---------- editar produto e entradas do estoque ---------- */
 let esEdit=null;
@@ -2589,7 +2590,7 @@ function renderEstoque(){
       <div class="emb-l emb-tot"><span>Total ${esc(embTotTxt(s.grupos)||"–")}</span><span></span><span>${brl(s.valorSaldo)}</span></div></div>
       <p class="note">${s.usos?`Usado em ${s.usos} plantio${s.usos>1?"s":""} (dose × área, da embalagem escolhida no plantio).`:"Saldo por embalagem. Os plantios descontam daqui (dose × área)."}${s.semConv?` ${s.semConv} plantio${s.semConv>1?"s":""} sem dose em sementes ou kg (ou sem espaçamento), não descontado${s.semConv>1?"s":""}.`:""}${s.falta.sem>0||s.falta.kg>0?` <span class="falta">Faltou no estoque: ${[s.falta.sem?semTxt(s.falta.sem):"",s.falta.kg?num(s.falta.kg)+" kg":""].filter(Boolean).join(" + ")} (lance a compra).</span>`:""}${s.reserva.sem>0||s.reserva.kg>0?` Programado: ${[s.reserva.sem?semTxt(s.reserva.sem):"",s.reserva.kg?num(s.reserva.kg)+" kg":""].filter(Boolean).join(" + ")}.`:""}</p>`:`<div class="pc-nums">
       <span>Entradas <b>${num(s.entrou)} ${e.unidade}</b></span>
-      <span>Usado <b>${numP(s.usado)} ${e.unidade}</b></span>${s.saiu>0?`<span>Vendido / outras saídas <b>${numP(s.saiu)} ${e.unidade}</b></span>`:""}
+      <span>Usado <b>${numP(s.usado)} ${e.unidade}</b></span>${s.saiu>0?`<span>Vendido / outras saídas <b>${numP(s.saiu)} ${e.unidade}</b></span>`:""}${Math.abs(s.acerto||0)>0.0005?`<span>Acerto da contagem <b>${s.acerto>0?"+":"−"}${numP(Math.abs(s.acerto))} ${e.unidade}</b></span>`:""}
       <span>Saldo <b>${numP(s.saldo)} ${e.unidade}</b></span>
       <span>Custo médio <b>${s.custo!=null?brl(s.custo)+"/"+e.unidade:"–"}</b>${s.custoLiq!=null?`<small class="liq">com desconto ${brl(s.custoLiq)}/${e.unidade}</small>`:""}</span>
       <span>Valor do saldo <b>${s.custo!=null?brl(s.valorSaldo):"–"}</b></span>
@@ -4498,7 +4499,7 @@ function planilhaBackup(){
     "Sacas entregues":(r.romaneios||[]).reduce((s,x)=>s+(Number(x.sacas)||0),0)||"","Descrição":r.descricao||"","Fotos":(r.fotos||[]).length||"","Lançado por":quem(r.criadoPor),"Editado por":quem(r.editadoPor)})));
   add("Chuvas",regs.filter(r=>r.tipo==="chuva").map(r=>({"Data":dt(r.data),"Safra":safraLab(safraDe(r.data)),"Chuva (mm)":Number(r.campos?.mm)||0,"Eventos":(r.campos?.eventos||[]).join(", "),"Descrição":r.descricao||""})));
   add("Estoque",estoque.map(e=>{const s=resumoProd(e); if(s.emb) return {"Nome comercial":e.comercial,"Nome genérico":e.generico||"","Classe":e.classe||"","Unidade":"por embalagem","Entradas":embSaldoTxt(e),"Usado":"","Saldo":embTotTxt(s.grupos),"Custo médio (R$)":"","Valor do saldo (R$)":+s.valorSaldo.toFixed(2)};
-    return {"Nome comercial":e.comercial,"Nome genérico":e.generico||"","Classe":e.classe||"","Unidade":e.unidade,"Entradas":s.entrou,"Usado":+s.usado.toFixed(3),"Vendido/saídas":+(s.saiu||0).toFixed(3),"Saldo":+s.saldo.toFixed(3),"Custo médio (R$)":s.custo!=null?+s.custo.toFixed(2):"","Valor do saldo (R$)":+s.valorSaldo.toFixed(2)}}));
+    return {"Nome comercial":e.comercial,"Nome genérico":e.generico||"","Classe":e.classe||"","Unidade":e.unidade,"Entradas":s.entrou,"Usado":+s.usado.toFixed(3),"Vendido/saídas":+(s.saiu||0).toFixed(3),"Acerto contagem":+(s.acerto||0).toFixed(3),"Saldo":+s.saldo.toFixed(3),"Custo médio (R$)":s.custo!=null?+s.custo.toFixed(2):"","Valor do saldo (R$)":+s.valorSaldo.toFixed(2)}}));
   add("Estoque entradas",estoque.flatMap(e=>(e.entradas||[]).map(x=>({"Produto":e.comercial,"Data":dt(x.data),"Quantidade":x.quantidade,"Unidade":e.unidade,"Valor total (R$)":x.valorTotal??"","Origem":x.origem||"","NF":x.nf||""}))));
   const sal=grSaldos();
   const stt=grSaldosTit();
@@ -5601,6 +5602,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
 <script src="corretivo.js"></script>
 <script src="rotacao.js"></script>
 <script src="aegro-atv.js"></script>
+<script src="inventario.js"></script>
 <script src="resultado-lavoura.js"></script>
 <script src="contrato-rel.js"></script>
 <script src="entrega.js"></script>
