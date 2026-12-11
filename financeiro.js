@@ -575,12 +575,12 @@ function noEstoque(l){
   return (typeof estoque!=="undefined"?estoque:[]).some(e=>(e.entradas||[]).some(x=>x.finId===ref||x.finId===l.id||(l.chave&&x.chave===l.chave)||(nk&&x.nf&&nfKey(x.nf,x.origem)===nk)));
 }
 const CAT_EST=["insumos","sementes","defensivos","fertilizantes"];
-const podeEstoque=l=>l.natureza==="pagar"&&((l.itens||[]).some(i=>i.desc)||CAT_EST.includes(l.categoria))&&!noEstoque(l);
+const podeEstoque=l=>l.natureza==="pagar"&&l.categoria!=="combustivel"&&((l.itens||[]).some(i=>i.desc)||CAT_EST.includes(l.categoria))&&!noEstoque(l);
 function paraEstoque(l){
   window.nfDoFinanceiro?.({data:l.competencia||l.vencimento,nf:l.nf||"",origem:l.pessoa||"",itens:(l.itens||[]).filter(i=>i.desc),anexos:l.anexos||[],ref:l.grupo||l.id,chave:l.chave||null});
 }
 function estVis(){ // "Lançar também no estoque": só conta a pagar nova que não veio do estoque
-  const l=$("#fn-est-l"); if(!l) return; const esc_=fnNat!=="pagar"||!!fnEdit||/^est\|/.test(fnOrigem||"");
+  const l=$("#fn-est-l"); if(!l) return; const esc_=fnNat!=="pagar"||!!fnEdit||/^(est|ds)\|/.test(fnOrigem||"")||$("#fn-cat")?.value==="combustivel";
   l.hidden=esc_; if(esc_) $("#fn-est").checked=false; $("#fn-est-n").hidden=!$("#fn-est").checked;
 }
 function jurosVis(){$("#fn-juros-box").hidden=$("#fn-cat").value!=="financ"; maqVis()}
@@ -861,6 +861,8 @@ window.finTiraEstoque=async function(e,{cat,maquinaId,benfId}){
   const nomeW=norm(e.comercial).split(" ").filter(w=>w.length>2);
   for(const x of (e.entradas||[]).filter(y=>!y.devolucao)){
     const cs=fnLanc.filter(l=>l.natureza==="pagar"&&((x.chave&&l.chave===x.chave)||(x.finId&&(l.grupo===x.finId||l.id===x.finId))||(x.nf&&x.origem&&l.nf&&nfKey(l.nf,l.pessoa)===nfKey(x.nf,x.origem))));
+    if(!cs.length&&x.origem&&Number(x.valorTotal)>0){const dd=d=>new Date((d||"")+"T12:00").getTime(); // sem NF na conta (ex.: diesel do Abastecimento): mesmo fornecedor, mesmo valor, até 7 dias
+      for(const l of fnLanc) if(l.natureza==="pagar"&&l.pessoa&&norm(l.pessoa)===norm(x.origem)&&Math.abs((Number(l.valor)||0)-Number(x.valorTotal))<=0.05&&Math.abs(dd(l.competencia||l.vencimento)-dd(x.data))<=7*864e5) cs.push(l)}
     const desc=`${e.comercial} — ${num(x.quantidade)} ${e.unidade}`, it={desc:e.comercial,qtd:Number(x.quantidade)||null,un:e.unidade,valor:Number(x.valorTotal)||0,cat,...(maquinaId?{maquinaId}:{}),...(benfId?{benfId}:{})};
     if(cs.length){
       for(const l0 of cs){const l=contasMud.get(l0.id)||{...l0,itens:(l0.itens||[]).map(i=>({...i}))};
@@ -1795,6 +1797,7 @@ $("#fn-cc-n").addEventListener("change",ccAplica);
 $("#fn-data").addEventListener("change",()=>{if(!fnEdit&&$("#fn-forma").value==="cartao") ccAplica()});
 $("#fc-tipo").addEventListener("change",fcCcVis);
 $("#fn-cat").addEventListener("change",jurosVis);
+$("#fn-cat").addEventListener("change",estVis);
 $("#fn-cat").addEventListener("change",()=>document.querySelectorAll("#fn-itens .fn-item2").forEach(r=>r._vis?.()));
 $("#fn-np").addEventListener("change",dividir);
 $("#fn-aegro").addEventListener("change",e=>{const f=e.target.files[0]; e.target.value=""; if(f) importarAegro(f)});

@@ -2076,7 +2076,9 @@ function renderNfRev(){
 }
 /* cada item da nota pode ir para o estoque ou ficar só no Financeiro, numa categoria (peça → manutenção da máquina; mata-bicheira → animais…) */
 const nfDest=r=>!!r&&!r.refaz&&!r.finRef;
+const ehComb=t=>/\b(DIESEL|GASOLINA|ETANOL|ARLA|COMBUST[IÍ]VEL)\b/i.test(t||"")&&!/LUBRIF|FILTRO|MOTOR|HIDR[AÁ]UL|BICO|BOMBA/i.test(t||"");
 function nfDestPadrao(it,ex){
+  if(ehComb((it.descricao||"")+" "+(it.nomeComercial||""))) return "combustivel"; // diesel vai para o tanque (Abastecimento), não para o estoque
   if(ex||it.classe||window.agrofitBusca?.(it.nomeComercial||"")||window.agrofitBusca?.(it.descricao||"")) return "__est";
   const c=window.finClasseCat?.("",(it.descricao||"")+" "+(it.nomeComercial||""));
   return c==="animais"||c==="manutencao"?c:"__est";
@@ -2365,7 +2367,7 @@ function peForm(e){
       </div></div>`})()}
     ${ehEmb(e)?"":`<details class="pe-tira"><summary>Este produto não é de estoque (peça de máquina, produto para animais…)</summary>
       <p class="note">As entradas saem do estoque. Se a nota já está no Financeiro, o item passa para a categoria escolhida (o custo sai dos insumos da lavoura). Peça com máquina escolhida vira uma manutenção no histórico da máquina.</p>
-      <div class="pe-tdst">${window.finItDestHtml?.({cat:window.finClasseCat?.("",e.comercial)==="animais"?"animais":"manutencao"},{tira:true})||""}</div>
+      <div class="pe-tdst">${window.finItDestHtml?.({cat:ehComb(e.comercial)?"combustivel":window.finClasseCat?.("",e.comercial)==="animais"?"animais":"manutencao"},{tira:true})||""}</div>
       ${(()=>{const n=esUsos(e).length; return n?`<p class="falta">Atenção: ${n} atividade${n>1?"s usaram":" usou"} este produto. Elas continuam com o nome, mas sem desconto de estoque.</p>`:""})()}
       <div class="row"><button type="button" class="btn ghost fn-mini pe-tira-ok">Tirar do estoque</button><span class="note pe-tira-st" role="status"></span></div></details>`}
     <div class="row"><button type="button" class="btn fn-mini pe-ok">Salvar produto</button><button type="button" class="link pe-x">Cancelar</button><span class="note pe-st" role="status"></span></div>

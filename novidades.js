@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:156,data:"11/12/2026",titulo:"Diesel não entra mais no estoque",tags:["diesel","combustível","estoque","nota","tanque"],
+   texto:"Nota de diesel, gasolina ou Arla conferida no Estoque agora vai por padrão para o Financeiro como \"Combustível\", e não para o estoque de produtos. O diesel do tanque continua em Abastecimento.\n\nPara tirar um diesel que já está no estoque: abra o produto → Editar produto → \"Este produto não é de estoque\" (já vem com Combustível) → Tirar do estoque. A conta do Financeiro e o tanque não mudam.",
+   onde:[{view:"estoque",sel:"#es-busca",l:"Estoque → Produtos"}]},
   {v:155,data:"11/12/2026",titulo:"Contagem do galpão (inventário)",tags:["estoque","inventário","contagem","galpão","saldo","acerto"],
    texto:"Em Estoque → Produtos há um botão novo: \"📋 Contagem do galpão (inventário)\". Ele lista os produtos com o saldo que o app calcula; você digita quanto tem de verdade e o app grava um acerto em cada produto que estiver diferente.\n\n- Nada é apagado: notas, atividades, Financeiro e custo médio continuam iguais. O acerto aparece na lista de entradas do produto (📋) e pode ser excluído.\n- Deixe em branco o que não conferiu. \"Imprimir lista\" dá uma folha para levar ao galpão.\n- Semente por embalagem tem uma linha para cada embalagem (bags, sacos).\n- Depois da contagem, o \"Conferir estoque\" não aponta mais falta de produto antes dela.\n\nTambém: os produtos que você marcou \"Não controlar no estoque\" na importação do Aegro não aparecem mais em \"Conferir estoque\".",
    onde:[{view:"estoque",sel:"#iv-abrir",l:"Estoque → Produtos → Contagem do galpão"}]},
