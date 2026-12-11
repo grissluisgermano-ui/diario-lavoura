@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:153,data:"11/12/2026",titulo:"\"Sem conta (só histórico)\" de volta no lançamento já pago",tags:["financeiro","conta","histórico","pago","saldo"],
+   texto:"Correção: no Financeiro → Contas, ao lançar uma conta já paga, a opção \"Sem conta (só histórico)\" sumia da lista de contas depois de abrir a tela. Agora ela aparece sempre. Use para pagamentos antigos que não devem mexer no saldo atual.",
+   onde:[{view:"fin_contas",l:"Financeiro → Contas → Novo lançamento → Já pago"}]},
   {v:152,data:"11/12/2026",titulo:"Correção de solo na linha do tempo",tags:["linha do tempo","calcário","gesso","cloreto","corretivo","correção","talhão","safras"],
    texto:"A linha do tempo agora mostra as aplicações de correção de solo, numa linha fininha logo abaixo das culturas de cada talhão.\n\n- Losango marrom = calcário ou gesso; losango roxo = outros corretivos (cloreto, fósforo, boro… lançados com a finalidade \"Correção de solo\").\n- A faixa clara que sai do losango mostra as safras em que o custo está sendo dividido (3 safras, ou o que estiver em Financeiro → Resultado). Quando a faixa acaba, é hora de pensar em nova análise de solo.\n- Toque no losango para ver a data, os produtos, a dose, a área e o custo por safra, com \"Abrir o lançamento\".\n- A caixa \"Mostrar correção de solo\" liga e desliga os losangos.\n\nVale para a tela do talhão e para Painel → Linha do tempo. Talhão que só teve correção (sem cultura lançada, como o potreiro) também aparece.",
    onde:[{view:"linhatempo",sel:"#lt-geral",l:"Painel → Linha do tempo"}]},

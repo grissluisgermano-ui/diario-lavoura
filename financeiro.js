@@ -1746,7 +1746,7 @@ window.finConfig=()=>cfgDoc();
 window.finRender=function(view){
   if(!fnCarregou&&db) return;
   if(view==="fin_resumo") renderResumo();
-  else if(view==="fin_contas"){renderContas(); if(!fnEdit){opcoesConta("#fn-conta",$("#fn-conta").value); opcoesConta("#fn-de",$("#fn-de").value); opcoesConta("#fn-para",$("#fn-para").value)}}
+  else if(view==="fin_contas"){renderContas(); if(!fnEdit){opcoesConta("#fn-conta",$("#fn-conta").value,"Sem conta (só histórico)"); opcoesConta("#fn-de",$("#fn-de").value); opcoesConta("#fn-para",$("#fn-para").value)}}
   else if(view==="fin_caixa") renderCaixa();
   else if(view==="fin_safra") renderSafra();
 };
