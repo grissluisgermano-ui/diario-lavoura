@@ -25,6 +25,8 @@
   }
   const zero=v=>Math.abs(v)<(window.ZERO_EST||0.0005);
   const fmt=(v,emb)=>{if(emb) return numEmb(v); const a=Math.abs(v); return Number(v).toLocaleString("pt-BR",{maximumFractionDigits:a>=100?1:a>=1?2:4})};
+  const conf=l=>{const t=st.val[l.k]; return t!=null&&String(t).trim()!==""&&difDe(l)===0}; // contou e bateu: grava "conferido" (acerto 0)
+  const rotOk=(n,m)=>!n&&!m?"Gravar a contagem":`Gravar ${[n?`${n} acerto${n===1?"":"s"}`:"",m?`${m} conferido${m===1?"":"s"}`:""].filter(Boolean).join(" + ")}`;
   function difDe(l){const t=st.val[l.k]; const c=nq(t); if(!isFinite(c)) return null; const d=c-l.saldo; return Math.abs(d)<=(window.folgaEst?folgaEst(Math.max(Math.abs(c),Math.abs(l.saldo))):0.0005)?0:d}
 
   function abrir(){
@@ -56,7 +58,7 @@
             <label class="iv-c"><small>Tenho</small><input inputmode="decimal" data-ivk="${esc(l.k)}" value="${esc(v)}" placeholder="—" aria-label="Quanto tem de ${esc(l.e.comercial)}"></label>
             <div class="iv-d">${d?`<small>Acerto</small><span class="${d>0?"mais":"menos"}">${d>0?"+":"−"}${fmt(Math.abs(d),l.emb)}</span>`:v!==""?`<small>&nbsp;</small><span class="ok">✓ bate</span>`:""}</div>
           </div>`}).join("")}</div></div>`).join("")||`<p class="note">Nenhum produto ${st.so?"com saldo":""}${qn?" com esse nome":""}.</p>`}
-      <div class="iv-fim"><button type="button" class="btn" id="iv-ok"${mud.length?"":" disabled"}>Gravar ${mud.length} acerto${mud.length===1?"":"s"}</button>
+      <div class="iv-fim"><button type="button" class="btn" id="iv-ok"${mud.length||ls.some(conf)?"":" disabled"}>${rotOk(mud.length,ls.filter(conf).length)}</button>
         <span class="note">${mud.length?`${mud.filter(x=>x.d>0).length} a mais · ${mud.filter(x=>x.d<0).length} a menos — data ${brDate(st.data)}`:"Digite as quantidades contadas."}</span></div>
     </div>`;
     $("#iv-volta").onclick=fechar;
@@ -66,14 +68,15 @@
     $("#iv-so").onchange=e=>{st.so=e.target.checked; render()};
     el.querySelectorAll("[data-ivk]").forEach(i=>{i.oninput=()=>{st.val[i.dataset.ivk]=i.value; const r=i.closest(".iv-r"); const l=ls.find(x=>x.k===i.dataset.ivk); const d=difDe(l);
       r.classList.toggle("mud",!!d); r.querySelector(".iv-d").innerHTML=d?`<small>Acerto</small><span class="${d>0?"mais":"menos"}">${d>0?"+":"−"}${fmt(Math.abs(d),l.emb)}</span>`:i.value!==""?`<small>&nbsp;</small><span class="ok">✓ bate</span>`:"";
-      const ms=ls.map(x=>difDe(x)).filter(Boolean), n=ms.length, b=$("#iv-ok"); b.disabled=!n; delete b.dataset.armed; b.textContent=`Gravar ${n} acerto${n===1?"":"s"}`;
+      const ms=ls.map(x=>difDe(x)).filter(Boolean), n=ms.length, m=ls.filter(conf).length, b=$("#iv-ok"); b.disabled=!(n+m); delete b.dataset.armed; b.textContent=rotOk(n,m);
       const nt=el.querySelector(".iv-fim .note"); if(nt) nt.textContent=n?`${ms.filter(d=>d>0).length} a mais · ${ms.filter(d=>d<0).length} a menos — data ${brDate(st.data)}`:"Digite as quantidades contadas."}});
     $("#iv-ok").onclick=e=>gravar(e.currentTarget,ls);
     if(foco){const f=$(foco); if(f){f.focus(); const n=f.value.length; try{f.setSelectionRange(n,n)}catch{}}}
   }
   async function gravar(btn,ls){
-    const mud=ls.map(l=>({l,d:difDe(l)})).filter(x=>x.d); if(!mud.length) return;
-    if(!btn.dataset.armed){btn.dataset.armed="1"; btn.textContent=`Confirmar: gravar ${mud.length} acerto${mud.length===1?"":"s"} em ${brDate(st.data)}`; return}
+    const mud=ls.map(l=>({l,d:difDe(l)})).filter(x=>x.d||conf(x.l)); if(!mud.length) return;
+    const na=mud.filter(x=>x.d).length, nc=mud.length-na;
+    if(!btn.dataset.armed){btn.dataset.armed="1"; btn.textContent=`Confirmar: ${rotOk(na,nc).toLowerCase()} em ${brDate(st.data)}`; return}
     btn.disabled=true; const porProd=new Map(); for(const x of mud){if(!porProd.has(x.l.e.id)) porProd.set(x.l.e.id,[]); porProd.get(x.l.e.id).push(x)}
     let n=0;
     try{
@@ -81,11 +84,11 @@
         btn.textContent=`Gravando ${++n} de ${porProd.size}…`;
         const {id,...doc}=estoque.find(e=>e.id===pid)||{}; if(!doc.entradas&&!doc.comercial) continue;
         const ents=xs.map(({l,d})=>{const c=nq(st.val[l.k]); const o={data:st.data,quantidade:+d.toFixed(6),valorTotal:0,saida:"inventario",contado:c,saldoApp:+l.saldo.toFixed(6),sid:rid(),
-          origem:`Acerto da contagem do galpão: tinha ${fmt(c,l.emb)} ${l.un}, o app dizia ${fmt(l.saldo,l.emb)}`,criadoEm:new Date().toISOString()}; if(l.emb) o.emb=l.g.m; return o});
+          origem:d?`Acerto da contagem do galpão: tinha ${fmt(c,l.emb)} ${l.un}, o app dizia ${fmt(l.saldo,l.emb)}`:`Conferido na contagem do galpão: ${fmt(c,l.emb)} ${l.un}, igual ao app`,criadoEm:new Date().toISOString()}; if(l.emb) o.emb=l.g.m; return o});
         doc.entradas=[...(doc.entradas||[]),...ents];
         await db.collection("estoque").doc(pid).set(doc);
       }
-      window.ponte?.aviso?.(`Contagem gravada: ${mud.length} acerto${mud.length===1?"":"s"} em ${porProd.size} produto${porProd.size===1?"":"s"}.`,true);
+      window.ponte?.aviso?.(`Contagem gravada: ${rotOk(na,nc).replace(/^Gravar /,"")} em ${porProd.size} produto${porProd.size===1?"":"s"}.`,true);
       fechar(); try{renderEstoque()}catch{}
     }catch(err){console.error(err); btn.disabled=false; delete btn.dataset.armed; btn.textContent="Falhou. Tente de novo"}
   }

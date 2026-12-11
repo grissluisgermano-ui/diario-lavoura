@@ -209,8 +209,8 @@ function sugestoes(g){
 /* atividades executadas que NÃO baixaram do estoque: dose sem número ou unidade que não converte (ex.: adubo cadastrado em "un" e a dose em kg/ha) */
 function semBaixa(){
   const out=[];
-  for(const e of estoque){ if(ehEmb(e)) continue; const nomeL=e.comercial.toLowerCase(), rs=[];
-    for(const r of registros){ if(ehProg(r)) continue;
+  for(const e of estoque){ if(ehEmb(e)) continue; const nomeL=e.comercial.toLowerCase(), rs=[], L=window.ivUltimo?.(e);
+    for(const r of registros){ if(ehProg(r)||(L&&r.data<L)) continue; // antes da contagem do galpão não muda mais o saldo
       for(const p of r.campos?.produtos||[]){ if(!(p.produtoId===e.id||(!p.produtoId&&String(p.nome).toLowerCase()===nomeL))) continue;
         const d=typeof p.dose==="number"?p.dose:parseNum(p.dose), f=FATOR[e.unidade]?.[p.unidade];
         if(f==null||!(d>0)) rs.push({r,p,motivo:!(d>0)?"sem dose":`dose em ${p.unidade}, estoque em ${e.unidade}`})}}

@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:158,data:"11/12/2026",titulo:"Contagem: conferido também quando bate",tags:["estoque","contagem","inventário","conferir"],
+   texto:"Na Contagem do galpão, o produto que você contou e deu igual ao app agora também é gravado, como \"✓ conferido\" (sem mudar nada no saldo).\n\n- Assim o \"Conferir estoque\" para de apontar problemas antigos desse produto (uso antes da compra, atividade sem dose), porque a contagem passa a ser o ponto de partida.",
+   onde:[{view:"estoque",sel:"#iv-abrir",l:"Estoque → Produtos → Contagem do galpão"}]},
   {v:157,data:"11/12/2026",titulo:"Abastecer no posto",tags:["diesel","combustível","posto","ranger","abastecimento","km"],
    texto:"Em Abastecimento há a opção nova \"Abastecer no posto\", para o que é abastecido direto no posto (ex.: a Ranger), sem passar pelo tanque.\n\n- Escolha o veículo, o combustível (Diesel S10, S500, gasolina, etanol, Arla), os litros, a quilometragem (máquina: horímetro), o valor e o posto.\n- O nível do tanque não muda.\n- Em \"Consumo por máquina\" aparece o km/L do veículo e o custo real pago no posto.\n- Com valor, vira pendência no Financeiro → Resumo como Combustível. Se a conta já foi lançada no Financeiro (mesmo posto, mesmo valor, até 7 dias), não aparece de novo.",
    onde:[{view:"diesel",sel:"#view-diesel .fb-bt",l:"Estrutura → Abastecimento → Abastecer no posto"}]},
