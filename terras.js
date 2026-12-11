@@ -18,7 +18,8 @@ const tot=t=>(t.parcelas||[]).reduce((s,p)=>s+(Number(p.sacas)||0),0);
 const pago=t=>(t.parcelas||[]).reduce((s,p)=>s+(p.pago?Number(p.pago.sacas)||0:0),0);
 const abertas=t=>(t.parcelas||[]).filter(p=>!p.pago).sort((a,b)=>String(a.venc).localeCompare(String(b.venc)));
 const nParc=t=>(t.parcelas||[]).filter(p=>p.n>0).length;
-const depositos=()=>((typeof propCfg!=="undefined"&&propCfg.depositos)||["Coamo","Casarão","C.Vale","Baggio","Alfa"]);
+const depositos=t=>[...new Set([...String(t?.depositos||"").split(/[,;/]/).map(x=>x.trim()).filter(Boolean),...((typeof propCfg!=="undefined"&&propCfg.depositos)||["Coamo","Casarão","C.Vale","Baggio","Alfa"])])];
+const multaAte=(t,p)=>t.tolera>0&&p.venc?(()=>{const d=new Date(p.venc+"T12:00:00"); d.setDate(d.getDate()+Number(t.tolera)); return d.toISOString().slice(0,10)})():null;
 const talhoes=()=>(typeof TALHOES!=="undefined"?TALHOES:[]).map(t=>t.n);
 
 function render(){
@@ -34,6 +35,8 @@ function render(){
           <div class="field"><label for="tr-area">Área (ha)</label><input id="tr-area" inputmode="decimal" placeholder="Opcional"></div>
           <div class="field"><label for="tr-cult">Pago em sacas de</label><input id="tr-cult" value="Soja"></div>
           <div class="field"><label for="tr-data">Data do contrato</label><input id="tr-data" type="date"></div>
+          <div class="field"><label for="tr-tol">Multa se atrasar mais de (dias)</label><input id="tr-tol" inputmode="numeric" placeholder="Ex.: 30"></div>
+          <div class="field"><label for="tr-dep">Onde entregar (depósitos)</label><input id="tr-dep" placeholder="Ex.: Casarão, CAMISC"></div>
         </div>
         <fieldset class="tr-plano" id="tr-plano"><legend>Como vai ser pago</legend>
           <div class="grid2">
@@ -46,10 +49,10 @@ function render(){
           <p class="note" id="tr-calc">As parcelas vencem uma por ano, no mesmo dia.</p>
         </fieldset>
         <div class="field"><label for="tr-obs">Observação</label><textarea id="tr-obs" rows="2" placeholder="Ex.: soja limpa e seca, entregue no Casarão em nome do vendedor"></textarea></div>
-        <div class="field"><label>Contrato e papéis (PDF ou foto)</label><div id="tr-anx"></div></div>
+        <div class="field"><label>Contrato e papéis (PDF, Word ou foto)</label><div id="tr-anx"></div></div>
         <div class="row"><button class="btn" type="submit" id="tr-salvar">Guardar</button><button type="button" class="link" id="tr-cancel" hidden>Cancelar edição</button><span class="toast" id="tr-st" role="status"></span></div>
       </form></details>`;
-    anx=window.anxCampo?window.anxCampo($("#tr-anx"),{rotulo:"Anexar o contrato",accept:"image/*,application/pdf,.pdf"}):null;
+    anx=window.anxCampo?window.anxCampo($("#tr-anx"),{rotulo:"Anexar o contrato",accept:"image/*,application/pdf,.pdf,.doc,.docx"}):null;
     $("#tr-form").addEventListener("submit",salvar);
     $("#tr-cancel").onclick=reset;
     ["#tr-ent","#tr-np","#tr-ps","#tr-pv"].forEach(s=>$(s).addEventListener("input",calc));
@@ -75,10 +78,10 @@ function cartao(t,h){
   const vT=ps.reduce((s,p)=>s+(p.pago?.valor||0),0);
   return `<article class="tr${F<=0.01?" fim":dv!=null&&dv<0?" venc":dv!=null&&dv<=60?" perto":""}">
     <div class="rec-top"><b class="tr-tit">🏞 ${esc(t.nome)}</b><span class="pill ${F<=0.01?"ok":dv!=null&&dv<0?"venc":dv!=null&&dv<=60?"prox":""}">${F<=0.01?"Quitada":prox?.venc?(dv<0?"Venceu "+brDate(prox.venc):"Próxima: "+brDate(prox.venc)):"Em aberto"}</span></div>
-    <div class="tr-l2">${[t.vendedor?"Vendedor <b>"+esc(t.vendedor)+"</b>":"",t.talhao?"no <b>"+esc(t.talhao)+"</b>":"",t.area?num(t.area)+" ha":"",t.data?"contrato de "+brDate(t.data):""].filter(Boolean).join(" · ")}</div>
+    <div class="tr-l2">${[t.vendedor?"Vendedor <b>"+esc(t.vendedor)+"</b>":"",t.talhao?"no <b>"+esc(t.talhao)+"</b>":"",t.area?Number(t.area).toLocaleString("pt-BR",{maximumFractionDigits:4})+" ha":"",t.data?"contrato de "+brDate(t.data):"",t.depositos?"entregar em "+esc(t.depositos):""].filter(Boolean).join(" · ")}</div>
     <div class="tr-nums"><span>Total <b>${num(T)} sc</b> de ${esc(t.cultura||"Soja")}</span><span>Pago <b>${num(P)} sc</b></span><span class="tr-falta">Falta <b>${num(F)} sc</b></span>${vT>0?`<span>Valor das sacas já entregues <b>${brl(vT)}</b></span>`:""}</div>
     <div class="ce-bar" role="img" aria-label="${Math.round(pct)}% pago"><i style="width:${pct}%"></i></div>
-    ${prox?`<p class="tr-prox">Próxima: <b>${parcNome(prox)} de ${nParc(t)} · ${num(prox.sacas)} sc</b>${prox.venc?` em <b>${brDate(prox.venc)}</b> (${dv<0?`venceu há ${-dv} dias`:dv===0?"hoje":`faltam ${dv} dias`})`:""} · depois dela ficam ${num(F-prox.sacas)} sc</p>`:""}
+    ${prox?`<p class="tr-prox">Próxima: <b>${parcNome(prox)} de ${nParc(t)} · ${num(prox.sacas)} sc</b>${prox.venc?` em <b>${brDate(prox.venc)}</b> (${dv<0?`venceu há ${-dv} dias`:dv===0?"hoje":`faltam ${dv} dias`})`:""} · depois dela ficam ${num(F-prox.sacas)} sc${multaAte(t,prox)?`<br><small>${dv<0?"⚠️ ":""}Multa do contrato se passar de <b>${brDate(multaAte(t,prox))}</b> (${t.tolera} dias depois do vencimento)</small>`:""}</p>`:""}
     <div class="tr-ps">${ps.map(p=>{const v=!p.pago&&p.venc&&dias(h,p.venc)<0, k=`${t.id}|${p.n}`;
       return `<div class="tr-p${p.pago?" ok":v?" venc":""}"><span class="tr-pn">${parcNome(p)}</span><span class="mono">${p.venc?brDate(p.venc):"–"}</span><span class="mono">${num(p.sacas)} sc</span>
         <span class="tr-ps2">${p.pago?`✓ paga ${brDate(p.pago.data)}${p.pago.local?" · "+esc(p.pago.local):""}${p.pago.emNome?" em nome de "+esc(p.pago.emNome):""}${p.pago.preco?` · ${brl(p.pago.preco)}/sc = ${brl(p.pago.valor)}`:""}${p.pago.saldo?" · saiu do saldo de grãos":""} <button type="button" class="link danger" data-trdesf="${k}">Desfazer</button>`
@@ -97,7 +100,7 @@ function formPg(t,p){
     <div class="grid2">
       <div class="field"><label for="tr-pg-d">Data da entrega</label><input type="date" id="tr-pg-d" value="${d}"></div>
       <div class="field"><label for="tr-pg-sc">Sacas entregues</label><input id="tr-pg-sc" inputmode="decimal" value="${String(p.sacas).replace(".",",")}"></div>
-      <div class="field"><label for="tr-pg-l">Depósito</label><input id="tr-pg-l" list="tr-dl-dep" value="Casarão"><datalist id="tr-dl-dep">${depositos().map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>
+      <div class="field"><label for="tr-pg-l">Depósito</label><input id="tr-pg-l" list="tr-dl-dep" value="${esc(depositos(t)[0]||"")}"><datalist id="tr-dl-dep">${depositos(t).map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>
       <div class="field"><label for="tr-pg-n">Entregue em nome de</label><input id="tr-pg-n" value="${esc(t.vendedor||"")}"></div>
       <div class="field"><label for="tr-pg-p">Preço da saca no dia (R$) <small class="note">opcional</small></label><input id="tr-pg-p" inputmode="decimal" placeholder="Ex.: 120,00"></div>
       <div class="field"><label>&nbsp;</label><span class="note" id="tr-pg-v"></span></div>
@@ -157,7 +160,7 @@ function calc(){const ps=plano(), T=ps.reduce((s,p)=>s+p.sacas,0), u=ps.filter(p
 function reset(){edit=null; $("#tr-form").reset(); $("#tr-cult").value="Soja"; anx?.limpar?.(); $("#tr-cancel").hidden=true; $("#tr-f-tit").textContent="+ Nova compra de terra"; $("#tr-salvar").textContent="Guardar"; $("#tr-plano").hidden=false; calc()}
 function editar(id){
   const t=lista.find(x=>x.id===id); if(!t) return; edit=id;
-  $("#tr-nome").value=t.nome||""; $("#tr-vend").value=t.vendedor||""; $("#tr-tal").value=t.talhao||""; $("#tr-area").value=t.area?String(t.area).replace(".",","):""; $("#tr-cult").value=t.cultura||"Soja"; $("#tr-data").value=t.data||""; $("#tr-obs").value=t.obs||""; anx?.set?.(t.anexos||[]);
+  $("#tr-nome").value=t.nome||""; $("#tr-vend").value=t.vendedor||""; $("#tr-tal").value=t.talhao||""; $("#tr-area").value=t.area?String(t.area).replace(".",","):""; $("#tr-cult").value=t.cultura||"Soja"; $("#tr-data").value=t.data||""; $("#tr-tol").value=t.tolera||""; $("#tr-dep").value=t.depositos||""; $("#tr-obs").value=t.obs||""; anx?.set?.(t.anexos||[]);
   $("#tr-plano").hidden=true; // o plano não muda depois de criado (as parcelas ficam como estão)
   $("#tr-cancel").hidden=false; $("#tr-f-tit").textContent="Editar "+t.nome; $("#tr-salvar").textContent="Salvar alterações";
   $("#tr-mais").open=true; $("#tr-mais").scrollIntoView({block:"start"});
@@ -166,7 +169,7 @@ async function salvar(ev){
   ev.preventDefault(); const st=x=>$("#tr-st").textContent=x;
   if(anx?.ocupado?.()){st("Espere o arquivo terminar de enviar.");return}
   const nome=$("#tr-nome").value.trim(); if(!nome){st("Dê um nome para a área.");return}
-  const base={nome,vendedor:$("#tr-vend").value.trim(),talhao:$("#tr-tal").value.trim(),area:lerN($("#tr-area").value)||null,cultura:$("#tr-cult").value.trim()||"Soja",data:$("#tr-data").value||null,obs:$("#tr-obs").value.trim(),anexos:anx?.get?.()||[]};
+  const base={nome,vendedor:$("#tr-vend").value.trim(),talhao:$("#tr-tal").value.trim(),area:lerN($("#tr-area").value)||null,cultura:$("#tr-cult").value.trim()||"Soja",data:$("#tr-data").value||null,tolera:parseInt($("#tr-tol").value,10)||null,depositos:$("#tr-dep").value.trim(),obs:$("#tr-obs").value.trim(),anexos:anx?.get?.()||[]};
   try{
     if(edit){const t=lista.find(x=>x.id===edit); const {id:_,...doc}=t; await db.collection("terras").doc(edit).set({...doc,...base}); st("Salvo.")}
     else{const ps=plano(); if(!ps.length){st("Informe a entrada e/ou as parcelas.");return}
