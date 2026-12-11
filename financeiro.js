@@ -162,6 +162,10 @@ function pendencias(modo){ // modo: "atual" (a partir do início), "retro" (ante
   for(const p of g.values()){p.categoria=catDosItens(p.itens); p.itens=p.itens.map(({classe,...i})=>i); p.descricao=`Compra de ${catNome(p.categoria).toLowerCase()}${p.nf?" — NF "+p.nf:""}`; if(livre(p.k,p.data)) out.push(p)}
   for(const d of (typeof diesel!=="undefined"?diesel:[])) if(d.tipo==="entrada"&&Number(d.valorTotal)>0){
     const k="ds|"+d.id; if(livre(k,d.data)) out.push({k,natureza:"pagar",data:d.data,descricao:`Diesel — ${num(d.litros)} L no tanque`,pessoa:d.fornecedor||"",nf:d.nf||"",valor:Number(d.valorTotal),categoria:"combustivel",fonte:"Abastecimento",itens:[]})}
+  for(const d of (typeof diesel!=="undefined"?diesel:[])) if(d.tipo==="posto"&&Number(d.valorTotal)>0){ // abastecimento no posto (v157)
+    const k="ds|"+d.id, v=Number(d.valorTotal);
+    const ja=fnLanc.some(l=>l.natureza==="pagar"&&(!d.nf||!l.nf||String(l.nf).replace(/^0+/,"")===String(d.nf).replace(/^0+/,""))&&(!d.fornecedor||!l.pessoa||norm(l.pessoa)===norm(d.fornecedor))&&Math.abs(vp(l)-v)<=0.05&&Math.abs(dias(l.competencia||l.vencimento||d.data,d.data))<=7);
+    if(!ja&&livre(k,d.data)) out.push({k,natureza:"pagar",data:d.data,descricao:`${d.combustivel||"Combustível"} — ${num(d.litros)} L · ${typeof nomeMaq==="function"?nomeMaq(d.maquinaId):""} (posto)`,pessoa:d.fornecedor||"",nf:d.nf||"",valor:v,categoria:"combustivel",fonte:"Abastecimento",itens:[]})}
   for(const x of (typeof manut!=="undefined"?manut:[])) if(Number(x.custoTotal)>0&&!x.finId){
     const k="mq|"+x.id; if(livre(k,x.data)) out.push({k,natureza:"pagar",data:x.data,descricao:`Manutenção — ${nomeMaq(x.maquinaId)}${(x.servicos||[]).length?" ("+x.servicos.join(", ")+")":""}`,pessoa:x.oficina||"",nf:"",valor:Number(x.custoTotal),categoria:"manutencao",fonte:"Máquinas",itens:(x.itens||[]).filter(i=>i.desc||i.valor).map(i=>({desc:i.desc||"Item",valor:i.valor}))})}
   for(const x of (typeof bfServ!=="undefined"?bfServ:[])) if(Number(x.custoTotal)>0&&x.status!=="pendente"&&!x.finId){

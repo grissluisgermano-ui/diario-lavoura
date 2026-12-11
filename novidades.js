@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:157,data:"11/12/2026",titulo:"Abastecer no posto",tags:["diesel","combustível","posto","ranger","abastecimento","km"],
+   texto:"Em Abastecimento há a opção nova \"Abastecer no posto\", para o que é abastecido direto no posto (ex.: a Ranger), sem passar pelo tanque.\n\n- Escolha o veículo, o combustível (Diesel S10, S500, gasolina, etanol, Arla), os litros, a quilometragem (máquina: horímetro), o valor e o posto.\n- O nível do tanque não muda.\n- Em \"Consumo por máquina\" aparece o km/L do veículo e o custo real pago no posto.\n- Com valor, vira pendência no Financeiro → Resumo como Combustível. Se a conta já foi lançada no Financeiro (mesmo posto, mesmo valor, até 7 dias), não aparece de novo.",
+   onde:[{view:"diesel",sel:"#view-diesel .fb-bt",l:"Estrutura → Abastecimento → Abastecer no posto"}]},
   {v:156,data:"11/12/2026",titulo:"Diesel não entra mais no estoque",tags:["diesel","combustível","estoque","nota","tanque"],
    texto:"Nota de diesel, gasolina ou Arla conferida no Estoque agora vai por padrão para o Financeiro como \"Combustível\", e não para o estoque de produtos. O diesel do tanque continua em Abastecimento.\n\nPara tirar um diesel que já está no estoque: abra o produto → Editar produto → \"Este produto não é de estoque\" (já vem com Combustível) → Tirar do estoque. A conta do Financeiro e o tanque não mudam.",
    onde:[{view:"estoque",sel:"#es-busca",l:"Estoque → Produtos"}]},
