@@ -21,7 +21,7 @@ const CAT_PADRAO={
     ["arrendamento","Arrendamento","custo"],["servicos","Serviços terceirizados (frete, colheita…)","custo"],["impostos","Impostos (Funrural, FGTS, DARF, ITR…)","custo"],
     ["impveiculo","Imposto de veículo","custo"],["seguro","Seguros","custo"],["energia","Luz","custo"],["comunicacao","Comunicação (telefone, internet)","custo"],
     ["outras_d","Despesas diversas","custo"],["repasse","Repasse de grãos vendidos (parte dos funcionários)","repasse"],["financ","Financiamentos (parcela — informe os juros)","financ"],["consorcio","Consórcio","invest"],["capital","Cota capital da cooperativa (retenção na venda)","invest"],
-    ["investimento","Aquisição de máquinas e implementos","invest"],["familia_pai","Finanças Nestor Griss","familia"],["emprestimo","Empréstimos (família)","familia"],
+    ["investimento","Aquisição de máquinas e implementos","invest"],["terra","Compra de terra","invest"],["familia_pai","Finanças Nestor Griss","familia"],["emprestimo","Empréstimos (família)","familia"],
     ["animais","Animais (pecuária)","pecuaria"]],
   receber:[["graos","Venda agrícola (grãos)","receita"],["outras_r","Outras receitas","receita"],["financ_r","Financiamento recebido (custeio)","naoreceita"],["devol_r","Crédito de devolução de compra","naoreceita"],
     ["familia_r","Recebido da família / empréstimo","familia"],["animais_r","Venda de animais","pecuaria"]]};
@@ -29,7 +29,7 @@ const PAPEIS={pagar:{custo:"Custo da lavoura",invest:"Investimento (fora do cust
   receber:{receita:"Receita da lavoura",naoreceita:"Não é receita (empréstimo)",familia:"Contas com a família",pecuaria:"Pecuária"}};
 const CURTO={defensivos:"Defensivos",fertilizantes:"Fertilizantes",corretivos:"Calcário e gesso",sementes:"Sementes",insumos:"Insumos",combustivel:"Combustível",manutencao:"Manutenção",benfeitorias:"Benfeitorias",
   maoobra:"Salários e comissões",prolabore:"Pró-labore",medtrab:"Medicina do trabalho",arrendamento:"Arrendamento",servicos:"Serviços",impostos:"Impostos",capital:"Cota capital",impveiculo:"Imposto de veículo",
-  seguro:"Seguros",energia:"Luz",comunicacao:"Telefone e internet",outras_d:"Despesas diversas",repasse:"Repasse aos funcionários",financ:"Juros de financiamentos",consorcio:"Consórcio",investimento:"Máquinas e implementos",
+  seguro:"Seguros",energia:"Luz",comunicacao:"Telefone e internet",outras_d:"Despesas diversas",repasse:"Repasse aos funcionários",financ:"Juros de financiamentos",consorcio:"Consórcio",investimento:"Máquinas e implementos",terra:"Compra de terra",
   familia_pai:"Finanças Nestor Griss",emprestimo:"Empréstimos",animais:"Animais",graos:"Venda de grãos",outras_r:"Outras receitas",financ_r:"Financiamento recebido",familia_r:"Recebido da família",animais_r:"Venda de animais"};
 const INSUMO_CATS=new Set(["defensivos","fertilizantes","corretivos","sementes","insumos"]);
 /* lista em uso: a salva em config/financeiro.categorias (editável) ou a padrão */

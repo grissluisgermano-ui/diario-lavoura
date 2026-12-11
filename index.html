@@ -579,6 +579,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 <link rel="stylesheet" href="compartilhar.css">
 <link rel="stylesheet" href="novidades.css">
 <link rel="stylesheet" href="docs.css">
+<link rel="stylesheet" href="terras.css">
 
 <div class="wrap">
   <header class="head">
@@ -1066,6 +1067,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <p class="note">Receitas, planejamentos de aplicação, recomendações do agrônomo, análises e outros papéis da lavoura, por cultura e safra. Tire a foto do papel ou escolha o PDF. Os papéis dos contratos (Financeiro → Contratos e pedidos) também aparecem aqui.</p>
     <div id="dc-box"></div>
   </section>
+  <section class="panel" id="view-terras" hidden>
+    <h2>Compra de terra</h2>
+    <p class="note">Áreas compradas e pagas em sacas: quanto já foi entregue, quanto falta e quando vence cada parcela.</p>
+    <div id="tr-box"></div>
+  </section>
   <section class="panel" id="view-regulagens" hidden>
     <h2>Regulagens</h2>
     <p class="note">Calculadoras da plantadeira e da semeadeira, regulagens salvas para usar no plantio e conferência do estande.</p>
@@ -1528,8 +1534,8 @@ const regAnx=typeof anxCampo==="function"&&document.getElementById("f-anx")?anxC
 let db=null, col=null, registros=[], tipo="plantio", talhoesSel=new Set(), editing=null;
 
 /* ---------- Tabs ---------- */
-const GRUPOS={chuvas:{l:"Chuvas",v:["chuvas"],oculto:true},painel:{l:"Painel",v:["painel","linhatempo","relatorios","mapa","documentos"]},lavoura:{l:"Lavoura",v:["lancar","programacao","estoque","graos","historico"]},estrutura:{l:"Estrutura",v:["maquinas","diesel","benfeitorias","regulagens"]},financeiro:{l:"Financeiro",v:["fin_resumo","fin_contas","fin_caixa","fin_safra"]},notas:{l:"Lembretes",v:["lembretes","notas"]},perguntar:{l:"Perguntar",v:["perguntar"]}};
-const NOMES={painel:"Painel",linhatempo:"Linha do tempo",relatorios:"Relatórios",mapa:"Mapa",documentos:"Documentos",lancar:"Lançar",programacao:"Programação",chuvas:"Chuvas",estoque:"Estoque",graos:"Grãos",historico:"Histórico",maquinas:"Máquinas",diesel:"Abastecimento",regulagens:"Regulagens",benfeitorias:"Benfeitorias",notas:"Anotações",lembretes:"Lembretes",perguntar:"Perguntar",fin_resumo:"Resumo",fin_contas:"Contas",fin_caixa:"Livro caixa",fin_safra:"Resultado"};
+const GRUPOS={chuvas:{l:"Chuvas",v:["chuvas"],oculto:true},painel:{l:"Painel",v:["painel","linhatempo","relatorios","mapa","documentos"]},lavoura:{l:"Lavoura",v:["lancar","programacao","estoque","graos","historico"]},estrutura:{l:"Estrutura",v:["maquinas","diesel","benfeitorias","terras","regulagens"]},financeiro:{l:"Financeiro",v:["fin_resumo","fin_contas","fin_caixa","fin_safra"]},notas:{l:"Lembretes",v:["lembretes","notas"]},perguntar:{l:"Perguntar",v:["perguntar"]}};
+const NOMES={painel:"Painel",linhatempo:"Linha do tempo",relatorios:"Relatórios",mapa:"Mapa",documentos:"Documentos",lancar:"Lançar",programacao:"Programação",chuvas:"Chuvas",estoque:"Estoque",graos:"Grãos",historico:"Histórico",maquinas:"Máquinas",diesel:"Abastecimento",regulagens:"Regulagens",terras:"Terras",benfeitorias:"Benfeitorias",notas:"Anotações",lembretes:"Lembretes",perguntar:"Perguntar",fin_resumo:"Resumo",fin_contas:"Contas",fin_caixa:"Livro caixa",fin_safra:"Resultado"};
 const VIEWS=Object.values(GRUPOS).flatMap(g=>g.v);
 const ultimaDoGrupo={};
 function show(view){
@@ -4453,7 +4459,7 @@ function graosTexto(){
 
 /* ---------- Backup ---------- */
 let downloads=null;
-const COLECOES=()=>({config:[{id:"graos",...grCfg},{id:"propriedade",nome:propCfg.nome,talhoes:propCfg.talhoes,depositos:propCfg.depositos,culturas:propCfg.culturas,tanque:propCfg.tanque},...(window.finConfig?[{id:"financeiro",...window.finConfig()}]:[]),...(window.vcConfig?[{id:"estoque",...window.vcConfig()}]:[]),...(window.rgConfig?.()?[{id:"plantio",...window.rgConfig()}]:[]),...(window.rotConfig?.()?[{id:"rotacao",...window.rotConfig()}]:[]),...(Object.keys(romOrdens).length?[{id:"romaneio",ordens:romOrdens}]:[])],registros,notas,estoque,graos,maquinas,manutencoes:manut,diesel,benfeitorias:benf,servicos_benf:bfServ,horas_maq:horasMaq,...(window.finColecoes?.()||{}),nfe:window.danfeColecao?.()||[],lembretes:window.lmColecao?.()||[],...(window.mpColecoes?.()||{}),contratos_entrega:window.ceColecao?.()||[],regulagens:window.rgColecao?.()||[],documentos:window.docColecao?.()||[]});
+const COLECOES=()=>({config:[{id:"graos",...grCfg},{id:"propriedade",nome:propCfg.nome,talhoes:propCfg.talhoes,depositos:propCfg.depositos,culturas:propCfg.culturas,tanque:propCfg.tanque},...(window.finConfig?[{id:"financeiro",...window.finConfig()}]:[]),...(window.vcConfig?[{id:"estoque",...window.vcConfig()}]:[]),...(window.rgConfig?.()?[{id:"plantio",...window.rgConfig()}]:[]),...(window.rotConfig?.()?[{id:"rotacao",...window.rotConfig()}]:[]),...(Object.keys(romOrdens).length?[{id:"romaneio",ordens:romOrdens}]:[])],registros,notas,estoque,graos,maquinas,manutencoes:manut,diesel,benfeitorias:benf,servicos_benf:bfServ,horas_maq:horasMaq,...(window.finColecoes?.()||{}),nfe:window.danfeColecao?.()||[],lembretes:window.lmColecao?.()||[],...(window.mpColecoes?.()||{}),contratos_entrega:window.ceColecao?.()||[],regulagens:window.rgColecao?.()||[],documentos:window.docColecao?.()||[],terras:window.trColecao?.()||[]});
 let bkInfo; // undefined = ainda carregando; null = nunca feito
 const bkFmt=b=>{try{const d=new Date(b.ultimo);return `${d.toLocaleDateString("pt-BR")} às ${d.toTimeString().slice(0,5)}${b.nome?`, por ${b.nome}`:""}`}catch{return ""}};
 function bkUltimo(){
@@ -4544,7 +4550,7 @@ function planilhaBackup(){
   window.finPlanilha?.(add,dt);
   window.lmPlanilha?.(add,dt);
   window.mpPlanilha?.(add,dt);
-  window.cePlanilha?.(add,dt); window.rgPlanilha?.(add); window.rotPlanilha?.(add); window.docPlanilha?.(add);
+  window.cePlanilha?.(add,dt); window.rgPlanilha?.(add); window.rotPlanilha?.(add); window.docPlanilha?.(add); window.trPlanilha?.(add,dt);
   if(window.errosLista?.length) add("Erros do app",window.errosLista.slice(-300).map(e=>({"Quando":e.em,"Onde":e.onde,"Erro":e.msg,"Versão":e.versao||"","Tela":e.tela||"","Detalhe":(e.pilha||"").slice(0,800),"Aparelho":e.nav||""})));
   add("Anotações",[...notas].sort((a,b)=>a.data.localeCompare(b.data)).map(n=>({"Data":dt(n.data),"Hora":n.hora||"","Categoria":(CAT_NT[n.categoria]||CAT_NT.geral).l,"Título":n.titulo||"","Pessoas":n.pessoas||"","Local":n.local||"","Prazo":dt(n.prazo),"Resolvido":n.prazo?(n.resolvida?"Sim":"Não"):"","Anotação":n.texto,"Fotos":(n.fotos||[]).length||"","Lançado por":quem(n.criadoPor)})));
   return XLSX.write(wb,{bookType:"xlsx",type:"array"});
@@ -5275,7 +5281,7 @@ async function rlSalvar(blob,ext,btn){
 
 /* ---------- Restaurar backup e baixar fotos ---------- */
 let rawDb=null, rsDados=null;
-const RS_COLS=["config","registros","notas","estoque","graos","maquinas","manutencoes","diesel","benfeitorias","servicos_benf","horas_maq","fin_contas","fin_lanc","nfe","lembretes","talhoes_geo","pontos","contratos_entrega","regulagens","documentos"];
+const RS_COLS=["config","registros","notas","estoque","graos","maquinas","manutencoes","diesel","benfeitorias","servicos_benf","horas_maq","fin_contas","fin_lanc","nfe","lembretes","talhoes_geo","pontos","contratos_entrega","regulagens","documentos","terras"];
 const RS_NOMES={config:"Configurações",registros:"Registros e chuvas",notas:"Anotações",estoque:"Produtos do estoque",graos:"Movimentos de grãos",maquinas:"Máquinas",manutencoes:"Manutenções",diesel:"Diesel",benfeitorias:"Benfeitorias",servicos_benf:"Serviços em benfeitorias",horas_maq:"Leituras do horímetro",fin_contas:"Contas bancárias e caixas",fin_lanc:"Lançamentos financeiros",nfe:"Notas fiscais (XML)",lembretes:"Lembretes",talhoes_geo:"Contornos dos talhões",pontos:"Pontos do mapa",contratos_entrega:"Contratos de entrega futura",regulagens:"Regulagens",documentos:"Documentos"};
 const atuais=()=>({config:[{id:"graos"}],registros,notas,estoque,graos,maquinas,manutencoes:manut,diesel,benfeitorias:benf,servicos_benf:bfServ,...(window.finColecoes?.()||{}),nfe:window.danfeColecao?.()||[],lembretes:window.lmColecao?.()||[],...(window.mpColecoes?.()||{}),contratos_entrega:window.ceColecao?.()||[],regulagens:window.rgColecao?.()||[],documentos:window.docColecao?.()||[]});
 $("#rs-in").addEventListener("change",async e=>{
@@ -5552,7 +5558,7 @@ $("#ask").onclick=async()=>{
 Talhões e áreas: ${TALHOES.map(t=>`${t.n} (${num(t.ha)} ha)`).join(", ")}. Total ${num(TALHOES.reduce((s,t)=>s+t.ha,0))} ha.
 
 Registros (data | tipo | talhões | detalhes | descrição):
-${regTexto()}${estoqueTexto()}${maquinasTexto()}${dieselTexto()}${benfTexto()}${graosTexto()}${notasTexto()}${window.lmTexto?.()||""}${window.mpTexto?.()||""}${window.ceTexto?.()||""}${window.rgTexto?.()||""}${window.rotTexto?.()||""}${window.docTexto?.()||""}
+${regTexto()}${estoqueTexto()}${maquinasTexto()}${dieselTexto()}${benfTexto()}${graosTexto()}${notasTexto()}${window.lmTexto?.()||""}${window.mpTexto?.()||""}${window.ceTexto?.()||""}${window.rgTexto?.()||""}${window.rotTexto?.()||""}${window.docTexto?.()||""}${window.trTexto?.()||""}
 
 Pergunta: ${q}`;
   ctl=new AbortController();
@@ -5594,7 +5600,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
   rawDb=db; db=envolveDb(db);
   col=db.collection("registros");
   window.errosApp?.liga(rawDb);
-  window.finInicia?.(); window.danfeInicia?.(); window.lmInicia?.(); window.vcInicia?.(); window.mpInicia?.(); window.ceInicia?.(); window.rgInicia?.(); window.cheInicia?.(); window.rotInicia?.(); window.nvInicia?.(); window.docInicia?.();
+  window.finInicia?.(); window.danfeInicia?.(); window.lmInicia?.(); window.vcInicia?.(); window.mpInicia?.(); window.ceInicia?.(); window.rgInicia?.(); window.cheInicia?.(); window.rotInicia?.(); window.nvInicia?.(); window.docInicia?.(); window.trInicia?.();
   db.collection("estoque").onSnapshot(snap=>{
     estoque=snap.docs.map(d=>({id:d.id,...d.data()})).filter(e=>e.comercial).sort((a,b)=>a.comercial.localeCompare(b.comercial,"pt-BR"));
     seguro("estoque",renderEstoque); seguro("produtos",atualizaProdutos); seguro("esSync",esSync); seguro("programacao",renderProgramacao);
@@ -5633,6 +5639,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
 <script src="agrofit.js"></script>
 <script src="layout.js"></script>
 <script src="docs.js"></script>
+<script src="terras.js"></script>
 <script src="novidades.js"></script>
 <script src="lixeira.js"></script>
 <script src="graos-nota.js"></script>

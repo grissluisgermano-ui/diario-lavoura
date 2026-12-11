@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:159,data:"11/12/2026",titulo:"Compra de terra paga em sacas",tags:["terra","compra","área","parcela","sacas","soja","investimento"],
+   texto:"Nova tela em Estrutura → Terras, para acompanhar a compra de área paga em sacas (ex.: a área do Dodair Paludo).\n\n- Cadastre a área, o vendedor, o talhão, a entrada e as parcelas: o app monta o calendário (uma parcela por ano).\n- Mostra o total, o que já foi pago, o que falta e a próxima parcela, com aviso 60 dias antes do vencimento.\n- Em cada parcela, \"Registrar pagamento\": data, sacas, depósito, em nome de quem, e o preço da saca no dia (opcional).\n- Se a soja estava lançada em Grãos, pode tirar do saldo. Com o preço, vai para o Financeiro como investimento (compra de terra), fora do custo da safra e sem mexer no caixa.\n- Dá para anexar o contrato.",
+   onde:[{view:"terras",sel:"#tr-box",l:"Estrutura → Terras"}]},
   {v:158,data:"11/12/2026",titulo:"Contagem: conferido também quando bate",tags:["estoque","contagem","inventário","conferir"],
    texto:"Na Contagem do galpão, o produto que você contou e deu igual ao app agora também é gravado, como \"✓ conferido\" (sem mudar nada no saldo).\n\n- Assim o \"Conferir estoque\" para de apontar problemas antigos desse produto (uso antes da compra, atividade sem dose), porque a contagem passa a ser o ponto de partida.",
    onde:[{view:"estoque",sel:"#iv-abrir",l:"Estoque → Produtos → Contagem do galpão"}]},
