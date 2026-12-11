@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="vinculo.css">
 <link rel="stylesheet" href="mapa.css">
 <link rel="stylesheet" href="ciclo.css">
+<link rel="stylesheet" href="aegro-atv.css">
 <link rel="stylesheet" href="resultado-lavoura.css">
 <link rel="stylesheet" href="contrato-rel.css">
 <link rel="stylesheet" href="regulagens.css">
@@ -4204,7 +4205,7 @@ let graos=[], grModo="venda";
 const GR_MODOS={venda:"Venda",retirada:"Retirada / consumo",transferencia:"Transferência",arrendamento:"Pagamento do arrendamento",inicial:"Saldo inicial"};
 function grMovs(){
   const m=[];
-  for(const r of registros) if(r.tipo==="colheita"&&!ehProg(r)) for(const rm of r.romaneios||[]) if(!rm.estoque)
+  for(const r of registros) if(r.tipo==="colheita"&&!ehProg(r)&&!r.foraSaldo) for(const rm of r.romaneios||[]) if(!rm.estoque)
     m.push({tipo:"romaneio",data:rm.data||r.data,hora:rm.hora,numero:rm.numero,kg:rm.kg,un:rm.un,bruto:rm.bruto,descontos:rm.descontos,descTot:rm.descTot,anexos:rm.anexos,cultura:normCult(r.campos?.cultura),local:rm.local,sacas:Number(rm.sacas)||0,divisao:r.divisao,talhoes:r.talhoes,areas:r.areas,regId:r.id,criadoPor:r.criadoPor,editadoPor:r.editadoPor,editadoEm:r.editadoEm});
   for(const g of graos) m.push({...g,cultura:normCult(g.cultura)});
   return m.sort((a,b)=>b.data.localeCompare(a.data)||String(b.hora||b.criadoEm||"").localeCompare(String(a.hora||a.criadoEm||"")));
@@ -5599,6 +5600,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
 <script src="ciclo.js"></script>
 <script src="corretivo.js"></script>
 <script src="rotacao.js"></script>
+<script src="aegro-atv.js"></script>
 <script src="resultado-lavoura.js"></script>
 <script src="contrato-rel.js"></script>
 <script src="entrega.js"></script>

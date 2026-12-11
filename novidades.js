@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:154,data:"11/12/2026",titulo:"Importar as atividades antigas do Aegro",tags:["aegro","importar","atividades","histórico","estoque","safra","colheita","romaneio"],
+   texto:"No Histórico há um botão novo: \"📥 Importar atividades do Aegro\". Escolha as planilhas que o Aegro exportou de cada safra (Atividades… e Registros de colheita…) e o app monta uma conferência antes de lançar.\n\n- Cada atividade vira um lançamento executado (plantio, aplicação, adubação, rolagem, colheita), com data, talhão, área, cultura, produtos e doses.\n- Os produtos do Aegro são ligados aos do estoque (o app sugere; dá para trocar). \"Não controlar\" lança com o nome do Aegro, sem baixar do estoque. A escolha fica guardada.\n- O que já está no app (mesma data, talhão e produto) vem desmarcado.\n- Colheitas entram com os romaneios, para a produtividade aparecer no Histórico da área e na linha do tempo, mas não mexem no saldo de grãos (esses grãos já foram vendidos).\n- Safra que você anotou à mão no Histórico da área pode ser trocada pelo lançamento de verdade (caixa amarela).\n\nAs atividades baixam do estoque os produtos das notas antigas. O que sobrar diferente do galpão acertamos depois com a contagem.",
+   onde:[{view:"historico",sel:"#ag-abrir",l:"Histórico → Importar atividades do Aegro"}]},
   {v:153,data:"11/12/2026",titulo:"\"Sem conta (só histórico)\" de volta no lançamento já pago",tags:["financeiro","conta","histórico","pago","saldo"],
    texto:"Correção: no Financeiro → Contas, ao lançar uma conta já paga, a opção \"Sem conta (só histórico)\" sumia da lista de contas depois de abrir a tela. Agora ela aparece sempre. Use para pagamentos antigos que não devem mexer no saldo atual.",
    onde:[{view:"fin_contas",l:"Financeiro → Contas → Novo lançamento → Já pago"}]},

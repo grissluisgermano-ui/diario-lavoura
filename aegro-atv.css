@@ -1,0 +1,37 @@
+/* Importar atividades do Aegro (aegro-atv.js) */
+.ag-entra{margin:-4px 0 12px}
+.ag-ini{display:flex;flex-direction:column;gap:10px}
+.ag-ini p{margin:0}
+.ag-esc{align-self:flex-start;cursor:pointer}
+.ag-res{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.95rem}
+.ag-aviso{color:#b3261e}
+.ag-map>summary,.ag-sf>summary{cursor:pointer}
+.ag-map>summary small,.ag-sf>summary small{color:var(--muted);font-weight:400}
+.ag-ml{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ag-mr{text-transform:none;letter-spacing:normal;font-weight:400;color:inherit;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);margin:0}
+.ag-mr.solto{border-left-color:var(--line)}
+.ag-mr.ruim{border-left-color:#d9822b}
+.ag-mr>span{display:flex;flex-direction:column;min-width:0}
+.ag-mr small{color:var(--muted);font-size:.8rem}
+@media (min-width:700px){.ag-mr{grid-template-columns:minmax(0,1fr) 20rem;align-items:center}}
+.ag-bts{display:flex;gap:14px;flex-wrap:wrap}
+.ag-l{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ag-it{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ag-it.off{opacity:.6}
+.ag-it.ja{background:transparent}
+.ag-it input[type=checkbox]{width:20px;height:20px;flex:none;margin:3px 0 0}
+.ag-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ag-c small{color:var(--muted);font-size:.82rem}
+.ag-t{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.ag-tp{width:auto;padding:2px 6px;font-size:.85rem;min-height:0}
+.ag-ps{display:flex;flex-wrap:wrap;gap:4px}
+.ag-p{font-size:.8rem;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.ag-p small{color:var(--muted)}
+.ag-p.solto{border-style:dashed;color:var(--muted)}
+.ag-p.ruim{border-color:#d9822b}
+.ag-ja{color:#8a5a1c!important}
+.ag-fim{position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--line)}
+.ag-fim .note{margin:6px 0 0}
+.ag-anot{display:block;text-transform:none;letter-spacing:normal;font-weight:400;color:inherit;font-size:.82rem;background:#fff6e0;border:1px solid #ecd9a8;border-radius:8px;padding:5px 8px;margin:2px 0 0}
+.ag-anot input{width:16px;height:16px;vertical-align:-3px;margin:0 6px 0 0}
+.ag-anot small{display:block;margin-left:22px}
