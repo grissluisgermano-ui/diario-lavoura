@@ -137,6 +137,13 @@
   const isoAdd=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
   const EP_APROX={verao:[0,"10-01",150],safrinha:[1,"02-01",140],inverno:[1,"05-15",150],cobertura:[1,"04-15",150]};
   const ltSel=new Map(); // talhão → chave escolhida
+  // v152: correção de solo na linha do tempo (losango na data + faixa das safras em que o custo é dividido)
+  let ltCorrOn=(()=>{try{return localStorage.getItem("lt-corr")!=="0"}catch{return true}})();
+  const LT_CAL=["#8a5a1c","#e7c27d"], LT_OUT=["#5b4fb3","#c6c0ee"];
+  const ltCorr=t=>{try{return (window.corr?.aplic?.()||[]).filter(x=>(x.r.talhoes||[]).includes(t))}catch{return []}};
+  const ltCorrTem=ts=>ts.some(t=>ltCorr(t).length);
+  const ltChk=()=>`<label class="lt-cchk"><input type="checkbox" data-ltcorr${ltCorrOn?" checked":""}> Mostrar correção de solo</label>`;
+  const ltCorrLeg=()=>`<span><i class="lt-ldm" style="background:${LT_CAL[0]}"></i>Calcário / gesso</span><span><i class="lt-ldm" style="background:${LT_OUT[0]}"></i>Outros corretivos</span><span><i class="lt-lfx" style="background:${LT_CAL[1]}"></i>Safras em que o custo é dividido</span>`;
   const ltScroll=new Map();
   let ltZoom=(()=>{try{return localStorage.getItem("lt-zoom")||"tudo"}catch{return "tudo"}})();
   let ltAberto=(()=>{try{return localStorage.getItem("lt-aberto")==="1"}catch{return false}})();
@@ -160,33 +167,39 @@
   }
   const LT_Z=[["tudo","Tudo"],["5","5 safras"],["2","2 safras"],["1","1 safra"]];
   function ltBloco(t){
-    const {itens:its}=ltItens(t); if(!its.length) return "";
-    const sys=[...new Set(its.map(x=>x.sy))];
+    const {itens:its}=ltItens(t), cs=ltCorr(t); if(!its.length&&!cs.length) return "";
+    const sys=[...new Set([...its.map(x=>x.sy),...cs.map(x=>x.sy0)])];
     return `<details class="rot-box lt-box"${ltAberto?" open":""} data-ltt="${esc(t)}">
-      <summary>Linha do tempo <small>${its.length} cultura${its.length===1?"":"s"} · desde ${safraLab(Math.min(...sys))}</small></summary>
+      <summary>Linha do tempo <small>${its.length} cultura${its.length===1?"":"s"}${cs.length?` · ${cs.length} correç${cs.length===1?"ão":"ões"} de solo`:""} · desde ${safraLab(Math.min(...sys))}</small></summary>
       <div class="lt-zoom" role="group" aria-label="Zoom">${LT_Z.map(([k,l])=>`<button type="button" class="lt-z${ltZoom===k?" on":""}" data-ltz="${k}">${l}</button>`).join("")}</div>
+      ${cs.length?ltChk():""}
       <div class="lt-scroll"><div class="lt-svg"></div></div>
-      <div class="lt-cores">${[...new Map(its.map(x=>[sem(x.cultura),x.cultura])).values()].map(c=>`<span><i style="background:${ltCor(c)}"></i>${esc(c)}</span>`).join("")}</div>
+      <div class="lt-cores"></div>
       <div class="lt-det"></div>
-      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada · ▸ = ainda no campo.</p>
+      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada · ▸ = ainda no campo.${cs.length?" ◆ = correção de solo (toque para ver); a faixa clara mostra as safras em que o custo está sendo dividido.":""}</p>
     </details>`;
   }
   // desenha um talhão (tela do talhão) ou vários (Painel → Linha do tempo) no mesmo eixo de datas
   function ltDesenha(box,ts){
     ts=Array.isArray(ts)?ts:[ts];
     const geral=ts.length>1||box.dataset.ltgeral==="1", sk=geral?"__geral":ts[0];
-    const blocos=ts.map(t=>({t,...ltItens(t)})).filter(B=>B.itens.length);
+    const N=Math.max(1,Number(window.corr?.n?.())||3);
+    const blocos=ts.map(t=>({t,...ltItens(t),cor:ltCorrOn?ltCorr(t):[]})).filter(B=>B.itens.length||B.cor.length);
+    for(const B of blocos){B.ln=B.itens.length?B.lanes:0;
+      // correções com faixas que se cruzam vão em linhas diferentes (como as culturas)
+      const fins=[]; B.cor=B.cor.map(x=>{const fim=`${x.sy0+N}-07-01`; let i=fins.findIndex(f=>f<=x.r.data); if(i<0){i=fins.length; fins.push("")} fins[i]=fim; return {...x,cl:i}}); B.cls=fins.length}
     const sc=box.querySelector(".lt-scroll"), alvo=box.querySelector(".lt-svg");
     if(!sc) return;
     const its=blocos.flatMap(B=>B.itens.map(x=>({...x,t:B.t,kk:B.t+"#"+x.k})));
-    if(!its.length){alvo.innerHTML=`<p class="note" style="padding:10px">Nenhuma cultura lançada ou anotada ainda.</p>`; return}
-    const hoje=todayISO(), sy0=Math.min(...its.map(x=>safraDe(x.ini))), sy1=Math.max(safraDe(hoje),...its.map(x=>safraDe(x.fim)));
+    const cs=blocos.flatMap(B=>B.cor.map(x=>({...x,t:B.t,kk:B.t+"#c|"+x.r.id})));
+    if(!its.length&&!cs.length){alvo.innerHTML=`<p class="note" style="padding:10px">Nenhuma cultura lançada ou anotada ainda.</p>`; return}
+    const hoje=todayISO(), sy0=Math.min(...its.map(x=>safraDe(x.ini)),...cs.map(x=>x.sy0)), sy1=Math.max(safraDe(hoje),...its.map(x=>safraDe(x.fim)),...cs.map(x=>x.sy0+N-1));
     const d0=`${sy0}-07-01`, d1=`${sy1+1}-07-01`, tot=(Date.parse(d1)-Date.parse(d0))/864e5;
     const cw=Math.max(260,sc.clientWidth||340), nS=sy1-sy0+1, vis=ltZoom==="tudo"?nS:Math.min(nS,Number(ltZoom));
     const ppd=cw/(vis*365.25), W=Math.round(tot*ppd), X=d=>Math.round((Date.parse(d)-Date.parse(d0))/864e5*ppd*10)/10;
-    const TOP=22, LH=38, BH=30, CAB=geral?20:0, sel=ltSel.get(sk);
-    // altura de cada bloco (talhão)
-    let y0=TOP; for(const B of blocos){B.y=y0; y0+=CAB+B.lanes*LH+(geral?6:0)} const H=y0+18;
+    const TOP=22, LH=38, BH=30, CL=20, CAB=geral?20:0, sel=ltSel.get(sk);
+    // altura de cada bloco (talhão): linhas das culturas + a linha da correção de solo (se houver)
+    let y0=TOP; for(const B of blocos){B.y=y0; y0+=CAB+B.ln*LH+(B.cls?B.cls*CL+4:0)+(geral?6:0)} const H=y0+18;
     let g="";
     for(let y=sy0;y<=sy1;y++){const a=X(`${y}-07-01`), b=X(`${y+1}-07-01`), w=b-a;
       g+=`<rect x="${a}" y="0" width="${w}" height="${H}" class="${(y-sy0)%2?"lt-fx2":"lt-fx"}"/><line x1="${a}" x2="${a}" y1="0" y2="${H}" class="lt-sep"/>`;
@@ -214,6 +227,14 @@
       else if(nome) g+=`<text x="${a+5}" y="${y+19}" class="lt-tx">${esc(nome)}</text>`;
       g+=`</g>`;
     }
+    // correção de solo: faixas primeiro (atrás), depois os losangos
+    for(const x of cs){const B=blocos.find(o=>o.t===x.t), yc=B.y+CAB+B.ln*LH+12+x.cl*CL, a=X(x.r.data), b=X(`${x.sy0+N}-07-01`), c=x.cal?LT_CAL:LT_OUT;
+      g+=`<rect x="${a}" y="${yc-3}" width="${Math.max(2,b-a)}" height="6" rx="3" fill="${c[1]}" opacity=".75"/>`}
+    for(const x of cs){const B=blocos.find(o=>o.t===x.t), yc=B.y+CAB+B.ln*LH+12+x.cl*CL, a=X(x.r.data), c=x.cal?LT_CAL:LT_OUT, on=sel===x.kk, r=7;
+      g+=`<g class="lt-bar lt-dm${on?" on":""}" data-ltk="${esc(x.kk)}" tabindex="0" role="button" aria-label="${esc(x.t+": correção de solo "+brDate(x.r.data))}">`
+        +`<rect x="${a-12}" y="${yc-12}" width="24" height="24" fill="transparent"/>`
+        +(on?`<path d="M${a} ${yc-r-4}L${a+r+4} ${yc}L${a} ${yc+r+4}L${a-r-4} ${yc}Z" class="lt-on"/>`:"")
+        +`<path d="M${a} ${yc-r}L${a+r} ${yc}L${a} ${yc+r}L${a-r} ${yc}Z" fill="${c[0]}" stroke="#fff" stroke-width="1.5"/></g>`}
     const xh=X(hoje); g+=`<line x1="${xh}" x2="${xh}" y1="${TOP-4}" y2="${H-14}" class="lt-hoje"/><text x="${xh+3}" y="${TOP+2}" class="lt-hj">hoje</text>`;
     alvo.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
     // nome do talhão acompanha a rolagem (fica sempre à esquerda)
@@ -222,8 +243,9 @@
     sc.onscroll=()=>{ltScroll.set(ks,sc.scrollLeft); fixa()};
     alvo.querySelectorAll("[data-ltk]").forEach(gEl=>{const f=()=>{const k=gEl.dataset.ltk; ltSel.get(sk)===k?ltSel.delete(sk):ltSel.set(sk,k); const yv=sc.scrollLeft; ltDesenha(box,ts); sc.scrollLeft=yv; fixa()};
       gEl.addEventListener("click",f); gEl.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault(); f()}})});
-    const xs=its.find(x=>x.kk===sel); ltDet(box,xs?xs.t:null,xs,geral);
-    const cores=box.querySelector(".lt-cores"); if(cores&&geral) cores.innerHTML=ltCoresHtml(its);
+    const xc=cs.find(x=>x.kk===sel), xs=its.find(x=>x.kk===sel);
+    if(xc) ltDetCorr(box,xc,geral,N); else ltDet(box,xs?xs.t:null,xs,geral);
+    const cores=box.querySelector(".lt-cores"); if(cores) cores.innerHTML=ltCoresHtml(its)+(cs.length?ltCorrLeg():"");
   }
   const ltCoresHtml=its=>[...new Map(its.map(x=>[sem(x.cultura),x.cultura])).values()].map(c=>`<span><i style="background:${ltCor(c)}"></i>${esc(c)}</span>`).join("");
   function ltDet(box,t,x,geral){
@@ -244,29 +266,51 @@
     el.querySelector("[data-ltan]")?.addEventListener("click",e=>{const it=itens.find(i=>i.id===e.currentTarget.dataset.ltan); if(!it) return; abre(()=>{form={t:it.talhao,id:it.id}; rotAberto.add(t)}); ltVaiAte(t,".rot-form")});
     el.querySelector("[data-ltatv]")?.addEventListener("click",()=>{const k=t+"|"+rlId; abre(()=>{atvAb.add(k); rotAberto.add(t)}); ltVaiAte(t,`[data-rotatv="${CSS.escape(k)}"]`)});
   }
+  function ltDetCorr(box,x,geral,N){
+    const el=box.querySelector(".lt-det"); if(!el) return;
+    const r=x.r, t=x.t, s=x.sy0, c=x.cal?LT_CAL:LT_OUT, area=window.corr.area(r), tot=window.corr.ha(r)*area, aT=Number(r.areas?.[t])||haDe(t);
+    const outros=(r.talhoes||[]).filter(o=>o!==t);
+    const doses=x.ps.map(p=>`${esc(p.nome)}${p.dose!=null&&p.dose!==""?`: ${num(Number(p.dose))} ${esc(p.unidade||"")}`:""}`).join(" · ");
+    el.innerHTML=`<div class="lt-card" style="border-left-color:${c[0]}">
+      ${geral?`<div class="lt-ct">${esc(t)}</div>`:""}<b>${esc(x.ps.map(p=>p.nome).join(" + ")||"Correção de solo")}</b> <small>correção de solo</small>
+      <div>${brDate(r.data)}${r.dataFim?` a ${brDate(r.dataFim)}`:""} · ${num(aT)} ha${outros.length?` <small>(junto com ${esc(outros.join(", "))})</small>`:""}</div>
+      ${doses?`<div>${doses}</div>`:""}
+      <div>${tot>0.5?`Custo ${brl(tot)}${outros.length?" (lançamento todo)":""} · ${N>1?`${brl(tot/N)} por safra, de ${safraLab(s)} a ${safraLab(s+N-1)}`:`na safra ${safraLab(s)}`}`:`<small>Sem custo: o produto não estava no estoque com valor quando foi lançado.</small>`}</div>
+      <div class="lt-bts">${geral?`<button type="button" class="link" data-ltabre>Abrir o ${esc(t)}</button>`:""}<button type="button" class="link" data-ltreg>Abrir o lançamento</button></div>
+    </div>`;
+    el.querySelector("[data-ltabre]")?.addEventListener("click",()=>window.abreTalhao?.(t));
+    el.querySelector("[data-ltreg]")?.addEventListener("click",()=>{
+      // ao salvar ou cancelar, volta para onde estava (tela do talhão ou Painel → Linha do tempo)
+      window.esVoltaPara?.(geral?()=>{show("linhatempo")}:()=>{window.abreTalhao?.(t)});
+      window.ciFecha?.(); editar(r.id)});
+  }
   function ltVaiAte(t,sel){setTimeout(()=>{const d=document.querySelector(`#ct-tela details.rot-box[data-rott="${CSS.escape(t)}"]`); if(!d) return; d.open=true; (d.querySelector(sel)||d).scrollIntoView({block:"center",behavior:"smooth"})},150)}
   function ltLiga(el,redesenha){
     el.querySelectorAll("details.lt-box").forEach(box=>{const t=box.dataset.ltt; box._redesenha=redesenha;
       box.addEventListener("toggle",()=>{ltAberto=box.open; try{localStorage.setItem("lt-aberto",box.open?"1":"0")}catch{} if(box.open) ltDesenha(box,t)});
       box.querySelectorAll("[data-ltz]").forEach(b=>b.onclick=()=>{ltZoom=b.dataset.ltz; try{localStorage.setItem("lt-zoom",ltZoom)}catch{} box.querySelectorAll("[data-ltz]").forEach(o=>o.classList.toggle("on",o===b)); ltDesenha(box,t)});
+      box.querySelector("[data-ltcorr]")?.addEventListener("change",e=>{ltCorrMuda(e.target.checked); ltDesenha(box,t)});
       if(box.open) requestAnimationFrame(()=>ltDesenha(box,t));
     });
   }
+  function ltCorrMuda(on){ltCorrOn=on; try{localStorage.setItem("lt-corr",on?"1":"0")}catch{} for(const k of [...ltSel.keys()]) if(String(ltSel.get(k)).includes("#c|")) ltSel.delete(k)}
   /* Painel → Linha do tempo (v149): todos os talhões no mesmo eixo, um embaixo do outro; escolher talhões e culturas */
   let ltFiltro=(()=>{try{return JSON.parse(localStorage.getItem("lt-filtro")||"{}")}catch{return {}}})(); // {t:[nomes ocultos], c:[culturas ocultas]}
   const ltTalhoes=()=>(typeof propCfg!=="undefined"?propCfg.talhoes:[]).map(x=>x.n);
   function ltGeral(){
     const box=document.getElementById("lt-geral"); if(!box||box.closest("[hidden]")) return;
-    const todos=ltTalhoes().filter(t=>ltItens(t).itens.length), ocT=new Set(ltFiltro.t||[]);
+    const todos=ltTalhoes().filter(t=>ltItens(t).itens.length||ltCorr(t).length), ocT=new Set(ltFiltro.t||[]);
     const ts=todos.filter(t=>!ocT.has(t));
     box.dataset.ltgeral="1";
     if(!box.querySelector(".lt-scroll")) box.innerHTML=`<div class="lt-zoom" role="group" aria-label="Zoom"></div>
-      <div class="lt-fts" role="group" aria-label="Talhões"></div>
+      <div class="lt-fts" role="group" aria-label="Talhões"></div><div class="lt-cbox"></div>
       <div class="lt-scroll"><div class="lt-svg"></div></div>
       <div class="lt-cores"></div><div class="lt-det"></div>
-      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada (safra anotada sem as datas) · ▸ = ainda no campo. As safras de antes do app são anotadas no talhão: Painel → toque no talhão → Histórico da área → + Anotar safra passada.</p>`;
+      <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada (safra anotada sem as datas) · ▸ = ainda no campo · ◆ = correção de solo (calcário, gesso, cloreto…), com a faixa clara das safras em que o custo está sendo dividido. As safras de antes do app são anotadas no talhão: Painel → toque no talhão → Histórico da área → + Anotar safra passada.</p>`;
     box.querySelector(".lt-zoom").innerHTML=LT_Z.map(([k,l])=>`<button type="button" class="lt-z${ltZoom===k?" on":""}" data-ltz="${k}">${l}</button>`).join("");
     box.querySelector(".lt-fts").innerHTML=todos.length>1?`<button type="button" class="lt-z lt-ft${ts.length===todos.length?" on":""}" data-ltft="__todos">Todos</button>`+todos.map(t=>`<button type="button" class="lt-z lt-ft${ocT.has(t)?"":" on"}" data-ltft="${esc(t)}">${esc(t)}</button>`).join(""):"";
+    box.querySelector(".lt-cbox").innerHTML=ltCorrTem(todos)?ltChk():"";
+    box.querySelector("[data-ltcorr]")?.addEventListener("change",e=>{ltCorrMuda(e.target.checked); ltGeral()});
     box.querySelectorAll("[data-ltz]").forEach(b=>b.onclick=()=>{ltZoom=b.dataset.ltz; try{localStorage.setItem("lt-zoom",ltZoom)}catch{} ltGeral()});
     box.querySelectorAll("[data-ltft]").forEach(b=>b.onclick=()=>{const k=b.dataset.ltft;
       if(k==="__todos") ocT.clear(); else if(ocT.has(k)) ocT.delete(k); else if(todos.length-ocT.size>1) ocT.add(k);

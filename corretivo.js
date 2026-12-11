@@ -33,7 +33,15 @@
   function daSafra(sy){const N=n(); const it=[]; let tot=0;
     for(const x of lista()) if(sy>=x.sy0&&sy<x.sy0+N){const v=x.tot/N; tot+=v; it.push({...x,v,k:sy-x.sy0+1,N})}
     return {tot,it}}
-  window.corr={eh,ha,hb,area,lista,daSafra,n,RE:CORR_RE,
+  // v152: aplicações de correção para a linha do tempo (com ou sem custo): executadas, com finalidade "Correção de solo"
+  // ou com calcário/gesso (menos "Adubação da cultura"). cal = tem calcário/gesso (losango marrom); senão outros corretivos (roxo)
+  function aplic(){const regs=typeof registros!=="undefined"?registros:[], l=[];
+    for(const r of regs){if(!exec(r)||r.tipo==="chuva"||!r.data) continue; const f=fin(r); if(f==="Adubação da cultura") continue;
+      const ps=(r.campos?.produtos||[]).filter(p=>p&&p.nome&&(f==="Correção de solo"||eh(p)));
+      if(!ps.length&&f!=="Correção de solo") continue;
+      l.push({r,ps,cal:ps.some(eh),sy0:safraDe(r.data)})}
+    return l.sort((a,b)=>a.r.data.localeCompare(b.r.data))}
+  window.corr={eh,ha,hb,area,lista,daSafra,n,aplic,RE:CORR_RE,
     // texto curto para o lançamento
     txt:r=>{const h=ha(r); if(!(h>0.004)) return ""; const N=n(), s=safraDe(r.data);
       return N>1?`${brl(h*area(r))}${fin(r)==="Correção de solo"?"":" (calcário/gesso)"}, custo geral da propriedade (não só deste talhão), dividido em ${N} safras: ${safraLab(s)} a ${safraLab(s+N-1)}`:`${brl(h*area(r))}${fin(r)==="Correção de solo"?"":" (calcário/gesso)"}, custo geral da propriedade na safra ${safraLab(s)}`}};

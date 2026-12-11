@@ -138,3 +138,8 @@ body.ct-aberto{overflow:hidden}
 .lt-geral .lt-scroll{max-height:none}
 .lt-tx1{font-size:10px;font-weight:600}
 .lt-tx2{font-size:12px;font-weight:800}
+.lt-cchk{display:flex;align-items:center;gap:6px;font-size:14px;margin:0 2px 8px;cursor:pointer;text-transform:none;letter-spacing:normal;font-weight:400;color:inherit}
+.lt-cchk input{width:auto;margin:0}
+.lt-cores i.lt-ldm{width:10px;height:10px;border-radius:1px;transform:rotate(45deg);margin:0 2px}
+.lt-cores i.lt-lfx{width:18px;height:6px;border-radius:3px}
+.lt-dm{cursor:pointer}
