@@ -185,7 +185,9 @@
 
   /* ---------- Fotos (guardadas reduzidas dentro do Firestore, coleção "fotos") ---------- */
   const cacheFoto = new Map(), carregando = new Map();
-  ponte.fotoUrl = id => cacheFoto.get(id) || ("foto:" + id);
+  // v160: GIF transparente + "#foto:<id>" (antes "foto:<id>", que o navegador tentava abrir e dava erro no console)
+  const PH = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#foto:";
+  ponte.fotoUrl = id => cacheFoto.get(id) || (PH + id);
   function carregaFoto(id) {
     if (cacheFoto.has(id)) return Promise.resolve(cacheFoto.get(id));
     if (!carregando.has(id)) carregando.set(id, fs.collection("fotos").doc(id).get().then(s => {
@@ -195,11 +197,11 @@
   }
   ponte.fotoFetch = async id => { const u = await carregaFoto(id); return u ? fetch(u) : new Response(null, { status: 404 }) };
   function trocaImgs(raiz) {
-    const imgs = raiz.querySelectorAll ? raiz.querySelectorAll('img[src^="foto:"]') : [];
-    const lista = raiz.tagName === "IMG" && raiz.getAttribute("src")?.startsWith("foto:") ? [raiz, ...imgs] : imgs;
+    const imgs = raiz.querySelectorAll ? raiz.querySelectorAll('img[src^="' + PH + '"]') : [];
+    const lista = raiz.tagName === "IMG" && raiz.getAttribute("src")?.startsWith(PH) ? [raiz, ...imgs] : imgs;
     for (const img of lista) {
-      const id = img.getAttribute("src").slice(5);
-      carregaFoto(id).then(u => { if (u && img.getAttribute("src") === "foto:" + id) img.src = u });
+      const id = img.getAttribute("src").slice(PH.length);
+      carregaFoto(id).then(u => { if (u && img.getAttribute("src") === PH + id) img.src = u });
     }
   }
   new MutationObserver(ms => { for (const m of ms) {

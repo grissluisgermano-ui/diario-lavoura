@@ -80,7 +80,7 @@ function carregaLeaflet(){
   if(window.L) return Promise.resolve(window.L);
   return new Promise((ok,erro)=>{
     if(!document.querySelector('link[data-leaflet]')){const c=document.createElement("link"); c.rel="stylesheet"; c.href=LEAF+"leaflet.min.css"; c.dataset.leaflet="1"; document.head.append(c)}
-    const s=document.createElement("script"); s.src=LEAF+"leaflet.min.js"; s.onload=()=>ok(window.L); s.onerror=()=>erro(new Error("sem internet")); document.head.append(s);
+    const s=document.createElement("script"); s.src=LEAF+"leaflet.min.js"; s.onload=()=>window.L?ok(window.L):erro(new Error("sem internet")); s.onerror=()=>erro(new Error("sem internet")); document.head.append(s);
   });
 }
 const novoMapa=el=>{const m=L.map(el,{zoomControl:true,attributionControl:true,maxZoom:19}); L.tileLayer(TILES,{maxZoom:19,maxNativeZoom:18,attribution:ATRIB}).addTo(m); m.attributionControl.setPrefix(false); return m};

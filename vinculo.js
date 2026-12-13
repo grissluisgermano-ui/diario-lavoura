@@ -20,6 +20,7 @@ const ehDoEstoque=(p,e)=>p.produtoId===e.id||(!p.produtoId&&norm(p.nome)===norm(
 const qtd=(q,un)=>{const a=Math.abs(q); if(a>0&&a<1&&(un==="kg"||un==="L")) return `${Number(q*1000).toLocaleString("pt-BR",{maximumFractionDigits:1})} ${un==="kg"?"g":"mL"}`; return `${numP(q)} ${un}`};
 const folga=q=>window.folgaEst?window.folgaEst(q):Math.max(0.0005,Math.abs(q||0)*0.0005); // a mesma regra do index.html (faltaEst/folgaEst)
 /* Saldo de um produto ao fim de uma data (entradas até a data − usos executados até a data), sem contar um registro */
+window.saldoNaData=(...a)=>saldoNaData(...a);
 function saldoNaData(e,data,semId){
   let s=(e.entradas||[]).filter(x=>!x.data||x.data<=data).reduce((t,x)=>t+(Number(x.quantidade)||0),0);
   for(const r of registros){ if(r.id===semId||ehProg(r)||r.data>data) continue;
@@ -333,7 +334,7 @@ function instala(){
   const p=document.querySelector('#view-estoque [data-pane="produtos"]'); if(!p) return;
   const d=document.createElement("div"); d.id="vc-box"; d.className="vc-box"; d.hidden=true; p.prepend(d);
 }
-window.vcConfig=()=>({ignorados:[...ignorados]});
+window.vcConfig=()=>({ignorados:[...ignorados],naoDup:[...naoDup]});
 window.vcInicia=function(){
   if(window.vcInicia.ok||!db) return; window.vcInicia.ok=true;
   db.collection("config").doc("estoque").onSnapshot(s=>{ignorados=new Set((s.exists&&s.data()?.ignorados)||[]); naoDup=new Set((s.exists&&s.data()?.naoDup)||[]); atualizaSaldos(); agenda()},()=>{});

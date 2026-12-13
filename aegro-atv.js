@@ -79,8 +79,9 @@
         const l0=ls[0], prods=ls.filter(ehProdLinha), tipo=tipoDe(l0.op,prods.length); if(!tipo) continue;
         // área: soma das áreas (sem repetir) que formam este talhão; para dose por kg de semente usa a área total
         // área de cada área do Aegro: a da operação (linhas em /ha); senão (tratamento de semente, em L/kg) a área inteira
-        const areasA=new Map(); for(const l of ls){const o=areasA.get(l.area)||{op:0,tot:0}; if(/\/ha$/.test(l.ud)&&l.aop>0) o.op=Math.max(o.op,l.aop); if(l.atot>0) o.tot=Math.max(o.tot,l.atot); areasA.set(l.area,o)}
-        const area=n3([...areasA.values()].reduce((s,o)=>s+(o.op||o.tot),0));
+        const temKg=prods.some(l=>/\/kg$/i.test(l.ud||"")); // tratamento de semente (L/kg): a "área da operação" do Aegro é o peso da semente
+        const areasA=new Map(); for(const l of ls){const o=areasA.get(l.area)||{op:0,tot:0}; if(!temKg&&ehProdLinha(l)&&/\/ha$/.test(l.ud)&&l.aop>0) o.op=Math.max(o.op,l.aop); if(l.atot>0) o.tot=Math.max(o.tot,l.atot); areasA.set(l.area,o)}
+        let area=n3([...areasA.values()].reduce((s,o)=>s+(o.op||o.tot),0)); if(!(area>0)&&temKg&&t) area=haDe(t)||0;
         const ps=new Map(); for(const l of prods){const p=linhaProd(l); const kk=sem(p.aeg)+"|"+p.un; const o=ps.get(kk)||{...p,q:0}; o.q+=p.q; ps.set(kk,o)}
         const obs=[...new Set(ls.map(l=>l.obs).filter(Boolean))].join(" · ");
         const sementes=prods.filter(l=>/semente/i.test(l.tipo)).map(l=>l.nome);
@@ -259,5 +260,23 @@
     h.insertAdjacentHTML("afterend",`<div class="ag-entra"><button type="button" class="btn ghost" id="ag-abrir">📥 Importar atividades do Aegro</button></div>`);
     $("#ag-abrir").onclick=abrir}
   poeBotao();
+  /* v160: conserta os tratamentos de semente importados antes desta versão, que ficaram com a área = peso da semente
+     (ex.: 7.020 "ha" no Talhão 4). Área volta a ser a do talhão; a quantidade total e o custo continuam os mesmos. Roda uma vez por aparelho e só mexe no que ainda está errado. */
+  function consertaAreas(){
+    if(typeof registros==="undefined"||!registros.length||typeof db==="undefined"||!db||consertaAreas.feito) return;
+    consertaAreas.feito=true;
+    for(const r of registros){
+      if(r.origem!=="aegro"||!r.areas) continue;
+      const ruins=Object.entries(r.areas).filter(([t,a])=>{const h=haDe(t); return h>0&&+a>h*3});
+      if(!ruins.length) continue;
+      const velha=Object.values(r.areas).reduce((s,a)=>s+(+a||0),0), areas={...r.areas}; for(const [t] of ruins) areas[t]=haDe(t);
+      const nova=Object.values(areas).reduce((s,a)=>s+(+a||0),0); if(!(nova>0)) continue; const f=velha/nova;
+      const ps=(r.campos?.produtos||[]).map(p=>({...p,...(p.dose!=null?{dose:+(p.dose*f).toFixed(6)}:{}),...(p.custoHa!=null?{custoHa:+(p.custoHa*f).toFixed(2)}:{})}));
+      const {id,...doc}=r; doc.areas=areas; doc.campos={...r.campos,produtos:ps};
+      if(r.custoHa!=null) doc.custoHa=+(r.custoHa*f).toFixed(2); if(r.custoHaLiq!=null) doc.custoHaLiq=+(r.custoHaLiq*f).toFixed(2);
+      db.collection("registros").doc(id).set(doc).catch(()=>{});
+    }
+  }
+  setTimeout(function tenta(){ if(typeof registros!=="undefined"&&registros.length&&typeof db!=="undefined"&&db) consertaAreas(); else setTimeout(tenta,3000) },8000);
   window.aegroAtividades={abrir,montar,lerAtividades,lerColheitas,sugere};
 })();

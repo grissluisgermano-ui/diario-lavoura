@@ -19,7 +19,7 @@
     for(const e of estoque||[]){
       if(ehEmb(e)){ let gs=[]; try{gs=consumoEmb(e,data).gs}catch{}
         for(const g of gs) out.push({k:e.id+"|"+g.k,e,g,saldo:g.saldo,un:embRot(g.m,2),emb:true});
-      } else { let s=0; try{s=saldoNaData(e,data)}catch{s=resumoProd(e).saldo} out.push({k:e.id,e,saldo:s,un:e.unidade}) }
+      } else { let s=0; try{s=window.saldoNaData?window.saldoNaData(e,data):resumoProd(e).saldo}catch{s=resumoProd(e).saldo} out.push({k:e.id,e,saldo:s,un:e.unidade}) }
     }
     return out.sort((a,b)=>(a.e.classe||"zz").localeCompare(b.e.classe||"zz","pt")||a.e.comercial.localeCompare(b.e.comercial,"pt"));
   }
