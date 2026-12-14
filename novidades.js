@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:162,data:"14/12/2026",titulo:"Observações e fabricante nas máquinas",tags:["máquina","benfeitoria","fabricante","placa","renavam","observações","aegro","patrimônio"],
+   texto:"Máquinas e benfeitorias ganharam o campo Observações (no botão Editar do cartão) — bom para placa, Renavam, número de série, o que acompanha a máquina etc. Aparece no cartão, na planilha e no Perguntar.\n\nCom as telas do Aegro, o app preencheu sozinho (só onde estava vazio):\n- O fabricante de 27 máquinas (John Deere, Case IH, Stara, Jan, Kuhn, Stihl…).\n- As placas da Ranger, dos dois Mercedes, da Bros e da carroceria Guerra. O Renavam, se quiser, digite em Observações.\n- Observações da STS (plataforma 622 incluída no valor), da plataforma de milho, da bazuca estacionária e da balança bovina.",
+   onde:[{view:"maquinas",l:"Estrutura → Máquinas → Editar"}]},
   {v:161,data:"14/12/2026",titulo:"Zoom nas fotos e documentos",tags:["foto","zoom","ampliar","documento","pdf","nota","máquina"],
    texto:"Agora dá para ampliar as fotos e os documentos para ver os detalhes (número de série, valores da nota etc.).\n\n- No celular: abra dois dedos sobre a foto, ou toque duas vezes no ponto que quer ver. Com a foto ampliada, arraste com um dedo para andar por ela.\n- No computador: clique duas vezes no ponto, use Ctrl + roda do mouse (ou a pinça do trackpad) e arraste com o mouse.\n- Embaixo aparecem os botões − 100% + (o 100% volta ao tamanho normal).\n\nVale para todas as fotos do app (máquinas, benfeitorias, lançamentos, notas) e também para os PDFs, que ficam mais nítidos quando ampliados.",
    onde:[{view:"maquinas",l:"Estrutura → Máquinas → Fotos e documentos"}]},

@@ -278,5 +278,50 @@
     }
   }
   setTimeout(function tenta(){ if(typeof registros!=="undefined"&&registros.length&&typeof db!=="undefined"&&db) consertaAreas(); else setTimeout(tenta,3000) },8000);
+  /* v162: fabricante e observações do patrimônio, tirados das telas "Editar máquina" do Aegro (pasta "Nome Patrimonios").
+     Só preenche o que está vazio e marca o documento (patAegro) para não repetir — o que a pessoa apagar depois fica apagado. */
+  const PAT={
+    maquinas:{
+      "pat_mq_bazuca-carreta-estacionaria":{fab:"Masal",obs:"Carreta usada e reformada"},
+      "pat_mq_bazuca-tanker-6000-jan":{fab:"Jan"},
+      "pat_mq_carroceria-basculante-guerra":{fab:"Guerra",obs:"Placa QHD5165"},
+      "pat_mq_case-farmal-80":{fab:"Case IH",obs:"Comprado na Bugio Tratores"},
+      "pat_mq_case-maxxum-165":{fab:"Case IH",obs:"Comprado na Bugio Tratores"},
+      "pat_mq_distribuidor-centrifugo-duplo-stara":{fab:"Stara",obs:"Comprado na Piazza Comércio de Tratores"},
+      "pat_mq_escarificador-stara-asa-laser-7-hastes":{fab:"Stara"},
+      "pat_mq_guindaste-veicular-tka":{fab:"TKA"},
+      "pat_mq_lancer-5000-jan-calcareadeira":{fab:"Jan"},
+      "pat_mq_mercedes-benz-1218-caminhao-muke":{fab:"Mercedes-Benz",obs:"Placa BMF6062"},
+      "pat_mq_mercedes-benz-1938-frontal":{fab:"Mercedes-Benz",obs:"Placa MBY2A87"},
+      "pat_mq_motosserra-rogerio":{fab:"Stihl"},
+      "pat_mq_nxr-125-bros-es":{fab:"Honda",obs:"Placa MGT7390"},
+      "pat_mq_plantadeira-john-deere-1113":{fab:"John Deere"},
+      "pat_mq_plataforma-de-milho":{fab:"GTS do Brasil",obs:"Plataforma para colheitadeira de milho. Modelo Produtiva IS 1145, série Prime com BO e CD"},
+      "pat_mq_pre-limpeza-selecionador-tratador-de-semente":{fab:"Agrofior"},
+      "pat_mq_pulverizador-4730":{fab:"John Deere"},
+      "pat_mq_ranger-xl-cs4-22c":{fab:"Ford",obs:"Placa RAH9C73"},
+      "pat_mq_retroescavadeira-jcb-3c":{fab:"JCB"},
+      "pat_mq_rocadeira-hidraulica":{fab:"Baldan"},
+      "pat_mq_rocadeira-sede":{fab:"Stihl"},
+      "pat_mq_semeadeira-select-29-kuhn":{fab:"Kuhn"},
+      "pat_mq_soprador-stihl":{fab:"Stihl"},
+      "pat_mq_sts-9470":{fab:"John Deere",obs:"Acompanha plataforma de corte 622 (R$ 56.268,00, já incluída no valor)"},
+      "pat_mq_tanque-arrasto-3000-lts":{fab:"Jacto"},
+      "pat_mq_tratador-de-sementes":{fab:"Grazmec"},
+      "pat_mq_tritton-jan-2300":{fab:"Jan"}},
+    benfeitorias:{
+      "pat_bf_balanca-bovina":{obs:"Marca Beltrão (D. Bernardino Balanças). Capacidade 2.000 kg, cabeçote mecânico"}}
+  };
+  function completaPatrimonio(){
+    if(completaPatrimonio.feito) return; completaPatrimonio.feito=true;
+    for(const [col,lst] of [["maquinas",maquinas],["benfeitorias",benf]]) for(const x of lst){
+      const p=PAT[col][x.id]; if(!p||x.patAegro) continue;
+      const mud={patAegro:true};
+      if(p.fab&&!String(x.fabricante||"").trim()) mud.fabricante=p.fab;
+      if(p.obs&&!String(x.obs||"").trim()) mud.obs=p.obs;
+      db.collection(col).doc(x.id).set(mud,{merge:true}).catch(()=>{});
+    }
+  }
+  setTimeout(function tentaP(){ if(typeof maquinas!=="undefined"&&maquinas.length&&typeof benf!=="undefined"&&benf.length&&typeof db!=="undefined"&&db) completaPatrimonio(); else setTimeout(tentaP,3000) },9000);
   window.aegroAtividades={abrir,montar,lerAtividades,lerColheitas,sugere};
 })();

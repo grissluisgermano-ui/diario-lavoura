@@ -178,6 +178,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 }
 .pc-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px;font-size:.85rem}
 .pc-nums span{color:var(--muted)}
+.pc-nums .pt-obs-l{grid-column:1/-1}.pc-nums .pt-obs-l b{font-family:inherit;font-weight:500;white-space:pre-wrap}
 .pc-nums b{font-family:var(--f-mono);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .pc details summary{cursor:pointer;font-size:.85rem;color:var(--muted)}
 .ent-orig{grid-column:1/-1;font-family:var(--f-body)!important;color:var(--muted);font-size:.8rem;margin-top:-6px}
@@ -3380,7 +3381,7 @@ let ptEdit=null;
 // fabricante sugerido pelo nome/modelo (só preenche o formulário; grava ao Salvar)
 const PT_MARCAS=[[/john\s*deere|\bjd\b|\bsts\b|pulverizador 47\d\d/i,"John Deere"],[/\bcase\b/i,"Case IH"],[/new\s*holland/i,"New Holland"],[/massey/i,"Massey Ferguson"],[/valtra/i,"Valtra"],[/stara/i,"Stara"],[/\bjan\b|tritton|lancer/i,"Jan"],[/jacto/i,"Jacto"],[/\bjcb\b/i,"JCB"],[/kuhn/i,"Kuhn"],[/stihl|\bfs\s*\d|\bbg\s*\d/i,"Stihl"],[/guerra/i,"Guerra"],[/mercedes/i,"Mercedes-Benz"],[/\btka\b/i,"TKA"],[/grazmec/i,"Grazmec"],[/baldan/i,"Baldan"],[/tatu|marchesan/i,"Tatu Marchesan"],[/semeato/i,"Semeato"],[/vence\s*tudo/i,"Vence Tudo"],[/\bbros\b|honda/i,"Honda"],[/ranger|\bford\b/i,"Ford"],[/toyota|hilux/i,"Toyota"],[/volkswagen|\bvw\b|amarok/i,"Volkswagen"],[/chevrolet|\bs10\b/i,"Chevrolet"],[/\bfiat\b|strada|toro/i,"Fiat"]];
 const ptMarca=x=>{const t=[x.nome,x.modelo].filter(Boolean).join(" "); return (PT_MARCAS.find(([r])=>r.test(t))||[])[1]||""};
-const ptNums=x=>`<span>Aquisição <b>${x.aquisicao?brDate(x.aquisicao):"–"}</b></span><span>Valor <b>${Number(x.valor)>0?brl(Number(x.valor)):"–"}</b></span>`;
+const ptNums=x=>`<span>Aquisição <b>${x.aquisicao?brDate(x.aquisicao):"–"}</b></span><span>Valor <b>${Number(x.valor)>0?brl(Number(x.valor)):"–"}</b></span>${x.obs?`<span class="pt-obs-l">Observações <b>${esc(x.obs)}</b></span>`:""}`;
 function ptForm(c,x){
   const maq=c==="maquinas", opts=(arr,v)=>(v&&!arr.includes(v)?[v,...arr]:arr).map(t=>`<option ${t===v?"selected":""}>${esc(t)}</option>`).join("");
   const novo=x.id==="__novo";
@@ -3394,11 +3395,11 @@ function ptForm(c,x){
     :`<div class="field"><label>Local</label><select class="pt-local">${opts(LOCAIS,x.local)}</select></div>`}
     <div class="field"><label>Data de aquisição</label><input type="date" class="pt-aq" value="${esc(x.aquisicao||"")}"></div>
     <div class="field"><label>Valor (R$)</label><input class="pt-valor" inputmode="decimal" placeholder="0,00" value="${Number(x.valor)>0?Number(x.valor).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""}"></div>
-  </div><div class="row"><button type="button" class="btn fn-mini pt-ok">${novo?"Cadastrar":"Salvar"}</button><button type="button" class="link pt-x">Cancelar</button><span class="note pt-st" role="status"></span></div></div>`;
+  </div><div class="field"><label>Observações</label><textarea class="pt-obs" rows="2" placeholder="${maq?"Ex.: placa, Renavam, número de série, o que acompanha":"Ex.: marca, capacidade, tamanho"}">${esc(x.obs||"")}</textarea></div><div class="row"><button type="button" class="btn fn-mini pt-ok">${novo?"Cadastrar":"Salvar"}</button><button type="button" class="link pt-x">Cancelar</button><span class="note pt-st" role="status"></span></div></div>`;
 }
 // guarda o que está sendo digitado quando a lista é redesenhada
-function ptRasc(){const f=document.querySelector(".pt-form"); if(!f) return null; const els=[...f.querySelectorAll("input,select")]; return {k:f.dataset.pt,v:els.map(i=>i.value),foco:els.indexOf(document.activeElement)}}
-function ptVolta(r){if(!r) return; const f=document.querySelector(`.pt-form[data-pt="${r.k}"]`); if(!f) return; const els=[...f.querySelectorAll("input,select")]; r.v.forEach((v,i)=>{if(els[i]) els[i].value=v}); if(r.foco>=0) els[r.foco]?.focus()}
+function ptRasc(){const f=document.querySelector(".pt-form"); if(!f) return null; const els=[...f.querySelectorAll("input,select,textarea")]; return {k:f.dataset.pt,v:els.map(i=>i.value),foco:els.indexOf(document.activeElement)}}
+function ptVolta(r){if(!r) return; const f=document.querySelector(`.pt-form[data-pt="${r.k}"]`); if(!f) return; const els=[...f.querySelectorAll("input,select,textarea")]; r.v.forEach((v,i)=>{if(els[i]) els[i].value=v}); if(r.foco>=0) els[r.foco]?.focus()}
 function ptLiga(cont,lista,render){
   cont.querySelectorAll("[data-pted]").forEach(b=>b.onclick=()=>{ptEdit=ptEdit===b.dataset.pted?null:b.dataset.pted; render(); document.querySelector(".pt-form input")?.focus()});
   cont.querySelectorAll(".pt-form").forEach(box=>{
@@ -3410,7 +3411,7 @@ function ptLiga(cont,lista,render){
       const vt=v(".pt-valor"), valor=vt?horNum(vt):null; if(vt&&!(valor>=0)){st("Confira o valor.");return}
       const {id:_,...doc}=x; doc.nome=nome; doc.tipo=v(".pt-tipo");
       if(c==="maquinas"){doc.fabricante=v(".pt-fab"); doc.modelo=v(".pt-modelo"); doc.ano=v(".pt-ano"); doc.hor2=v(".pt-hor2")||""} else doc.local=v(".pt-local");
-      doc.aquisicao=v(".pt-aq")||null; doc.valor=valor;
+      doc.aquisicao=v(".pt-aq")||null; doc.valor=valor; doc.obs=v(".pt-obs")||"";
       ev.target.disabled=true;
       try{if(novo) await db.collection(c).add({...doc,criadoEm:new Date().toISOString()}); else await db.collection(c).doc(id).set(doc); ptEdit=null; render()}catch{st("Não foi possível salvar. Tente de novo."); ev.target.disabled=false}
     };
@@ -3612,7 +3613,7 @@ $("#mq-form").addEventListener("submit",async ev=>{
 });
 function maquinasTexto(){
   if(!maquinas.length&&!manut.length) return "";
-  const ms=maquinas.map(m=>{const i=infoMaq(m);return `${m.nome} | ${[m.tipo,m.fabricante,m.modelo,m.ano].filter(Boolean).join(", ")||"-"}${m.aquisicao?` | aquisição ${brDate(m.aquisicao)}`:""}${Number(m.valor)>0?` | valor ${brl(m.valor)}`:""} | horímetro atual ${i.horAtual!=null?fmtH(i.horAtual):"não informado"}${m.hor2?` (motor); ${m.hor2.toLowerCase()} ${i.horAtual2!=null?fmtH(i.horAtual2):"não informado"}`:""} | próxima manutenção ${i.comProx?proxTxt(i.comProx):"não definida"}${i.status?` (${STATUS_TXT[i.status]})`:""}`}).join("\n");
+  const ms=maquinas.map(m=>{const i=infoMaq(m);return `${m.nome} | ${[m.tipo,m.fabricante,m.modelo,m.ano].filter(Boolean).join(", ")||"-"}${m.aquisicao?` | aquisição ${brDate(m.aquisicao)}`:""}${Number(m.valor)>0?` | valor ${brl(m.valor)}`:""} | horímetro atual ${i.horAtual!=null?fmtH(i.horAtual):"não informado"}${m.hor2?` (motor); ${m.hor2.toLowerCase()} ${i.horAtual2!=null?fmtH(i.horAtual2):"não informado"}`:""} | próxima manutenção ${i.comProx?proxTxt(i.comProx):"não definida"}${i.status?` (${STATUS_TXT[i.status]})`:""}${m.obs?` | obs.: ${m.obs}`:""}`}).join("\n");
   const ls=[...manut].sort((a,b)=>a.data.localeCompare(b.data)).map(x=>`${brDate(x.data)} | ${nomeMaq(x.maquinaId)} | ${(x.servicos||[]).join(", ")||"-"} | horímetro ${horTxt(x)||"-"} | itens: ${(x.itens||[]).map(i=>`${i.desc||"item"}${i.valor!=null?" "+brl(i.valor):""}`).join("; ")||"-"} | total ${brl(x.custoTotal||0)} | oficina ${x.oficina||"-"} | ${(x.descricao||"-").replace(/\n/g," ")}`).join("\n");
   const lh=[...horasMaq].sort((a,b)=>a.data.localeCompare(b.data)).map(x=>`${brDate(x.data)} | ${nomeMaq(x.maquinaId)} | ${horTxt(x)||"-"}${x.obs?` | ${x.obs}`:""}`).join("\n");
   return `\n\nMáquinas (nome | tipo/modelo/ano | situação):\n${ms||"-"}\n\nManutenções de máquinas (data | máquina | serviços | horímetro | peças e serviços com valor | total | oficina | descrição):\n${ls||"-"}${lh?`\n\nLeituras avulsas do horímetro (data | máquina | horas | obs.):\n${lh}`:""}`;
@@ -3969,7 +3970,7 @@ $("#bf-form").addEventListener("submit",async ev=>{
 });
 function benfTexto(){
   if(!benf.length&&!bfServ.length) return "";
-  const bs=benf.map(b=>`${b.nome} | ${b.tipo||"-"} | local ${b.local||"-"}${b.aquisicao?` | aquisição ${brDate(b.aquisicao)}`:""}${Number(b.valor)>0?` | valor ${brl(b.valor)}`:""}`).join("\n");
+  const bs=benf.map(b=>`${b.nome} | ${b.tipo||"-"} | local ${b.local||"-"}${b.aquisicao?` | aquisição ${brDate(b.aquisicao)}`:""}${Number(b.valor)>0?` | valor ${brl(b.valor)}`:""}${b.obs?` | obs.: ${b.obs}`:""}`).join("\n");
   const ls=[...bfServ].sort((a,b)=>a.data.localeCompare(b.data)).map(x=>`${brDate(x.data)} | ${nomeBf(x.benfId)} | ${(x.servicos||[]).join(", ")||"-"} | situação ${STATUS_BF[x.status]||"Concluído"} | itens: ${(x.itens||[]).map(i=>`${i.desc||"item"}${i.valor!=null?" "+brl(i.valor):""}`).join("; ")||"-"} | total ${brl(x.custoTotal||0)} | responsável ${x.responsavel||"-"} | ${(x.descricao||"-").replace(/\n/g," ")}`).join("\n");
   return `\n\nBenfeitorias (nome | tipo | local):\n${bs||"-"}\n\nServiços em benfeitorias (data | benfeitoria | serviços | situação | materiais e mão de obra | total | responsável | descrição):\n${ls||"-"}`;
 }
@@ -4542,12 +4543,12 @@ function planilhaBackup(){
     for(const [k,l] of ROM_DEF){o[l+" informação"]=x.descontos?.[k]?.info??""; o[l+" grau (%)"]=x.descontos?.[k]?.grau??""; o[l+" desconto (kg)"]=x.descontos?.[k]?.kg??""}
     return {...o,"Total descontos (kg)":x.bruto>0?x.descTot??"":"","Peso líquido (kg)":x.kg??(x.sacas!=null?Math.round(x.sacas*60):""),"Sacas (60 kg)":x.sacas,"Fotos/PDF":(x.anexos||[]).length||""}})));
   add("Produção por talhão",[...new Set(registros.filter(r=>r.tipo==="colheita").map(r=>safraDe(r.data)))].sort().flatMap(y=>grProducao(y).map(p=>({"Safra":safraLab(y),"Talhão":p.talhao,"Cultura":p.cultura,"Área colhida (ha)":+p.area.toFixed(2),"Sacas":+p.sacas.toFixed(1),"sc/ha":p.area>0?+(p.sacas/p.area).toFixed(1):""}))));
-  add("Máquinas",maquinas.map(m=>{const i=infoMaq(m);return {"Máquina":m.nome,"Tipo":m.tipo||"","Fabricante":m.fabricante||"","Modelo":m.modelo||"","Ano":m.ano||"","Aquisição":m.aquisicao?dt(m.aquisicao):"","Valor (R$)":Number(m.valor)||"","Horímetro atual":i.horAtual??"","Próxima manutenção":i.comProx?proxTxt(i.comProx):"","Situação":i.status?STATUS_TXT[i.status]:""}}));
+  add("Máquinas",maquinas.map(m=>{const i=infoMaq(m);return {"Máquina":m.nome,"Tipo":m.tipo||"","Fabricante":m.fabricante||"","Modelo":m.modelo||"","Ano":m.ano||"","Aquisição":m.aquisicao?dt(m.aquisicao):"","Valor (R$)":Number(m.valor)||"","Horímetro atual":i.horAtual??"","Próxima manutenção":i.comProx?proxTxt(i.comProx):"","Situação":i.status?STATUS_TXT[i.status]:"","Observações":m.obs||""}}));
   add("Leituras do horímetro",[...horasMaq].sort((a,b)=>a.data.localeCompare(b.data)).map(x=>({"Data":dt(x.data),"Máquina":nomeMaq(x.maquinaId),"Horímetro (motor)":x.horimetro??"","2º horímetro":x.horimetro2!=null?`${x.horimetro2} (${hor2Nome(x.maquinaId)})`:"","Observação":x.obs||""})));
   add("Manutenções",[...manut].reverse().map(x=>({"Data":dt(x.data),"Máquina":nomeMaq(x.maquinaId),"Serviços":(x.servicos||[]).join(", "),"Horímetro":x.horimetro??"","2º horímetro":x.horimetro2!=null?`${x.horimetro2} (${hor2Nome(x.maquinaId)})`:"","Peças e serviços":(x.itens||[]).map(i=>`${i.desc}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Total (R$)":x.custoTotal||0,"Oficina":x.oficina||"","Próxima":proxTxt(x),"Descrição":x.descricao||""})));
   const {apos}=dsCalc();
   add("Diesel",[...diesel].sort((a,b)=>a.data.localeCompare(b.data)||String(a.criadoEm).localeCompare(String(b.criadoEm))).map(d=>({"Data":dt(d.data),"Tipo":MODOS[d.tipo]||d.tipo,"Máquina":d.maquinaId?nomeMaq(d.maquinaId):"","Combustível":d.combustivel||"","Litros":d.tipo==="ajuste"?"":(d.tipo==="saida"||d.tipo==="posto"?-d.litros:d.litros),"Km":d.km??"","Nível medido (L)":d.tipo==="ajuste"?d.nivel:"","Horímetro":d.horimetro??"","2º horímetro":d.horimetro2??"","Operador":d.operador||"","Valor (R$)":d.valorTotal??"","Fornecedor":d.fornecedor||"","NF":d.nf||"","Tanque após (L)":d.tipo==="posto"?"":apos[d.id],"Observação":d.obs||""})));
-  add("Benfeitorias",benf.map(b=>({"Benfeitoria":b.nome,"Tipo":b.tipo||"","Local":b.local||"","Aquisição":b.aquisicao?dt(b.aquisicao):"","Valor (R$)":Number(b.valor)||""})));
+  add("Benfeitorias",benf.map(b=>({"Benfeitoria":b.nome,"Tipo":b.tipo||"","Local":b.local||"","Aquisição":b.aquisicao?dt(b.aquisicao):"","Valor (R$)":Number(b.valor)||"","Observações":b.obs||""})));
   add("Serviços benfeitorias",[...bfServ].reverse().map(x=>({"Data":dt(x.data),"Benfeitoria":nomeBf(x.benfId),"Serviços":(x.servicos||[]).join(", "),"Situação":STATUS_BF[x.status]||"Concluído","Materiais e mão de obra":(x.itens||[]).map(i=>`${i.desc}${i.valor!=null?" "+brl(i.valor):""}`).join("; "),"Total (R$)":x.custoTotal||0,"Responsável":x.responsavel||"","Próxima":dt(x.proxData),"Descrição":x.descricao||""})));
   window.finPlanilha?.(add,dt);
   window.lmPlanilha?.(add,dt);
@@ -4702,11 +4703,12 @@ function envolveDb(raw){
   const ref=r=>({id:r.id,path:r.path,get:()=>r.get(),delete:()=>r.delete(),
     onSnapshot:(n,e)=>r.onSnapshot(s=>{n(s);agendaNomes()},e),
     update:d=>r.update(meuId?{...d,editadoPor:meuId,editadoEm:agora()}:d),
-    set:async d=>{
-      if(!meuId) return r.set(d);
+    set:async (d,o)=>{ // v162: passa adiante o {merge:true} (antes era descartado e o documento inteiro era trocado só pelos campos enviados)
+      const st=x=>o?r.set(x,o):r.set(x);
+      if(!meuId) return st(d);
       let prev=null; try{const s=await r.get(); if(s.exists) prev=s.data()}catch{}
-      const pg=pagoPorDe(r,d,prev);
-      return r.set(prev?{...d,criadoPor:d.criadoPor??prev.criadoPor??null,editadoPor:meuId,editadoEm:agora(),...pg}:{...d,criadoPor:d.criadoPor||meuId,...pg});
+      const pg=pagoPorDe(r,o?.merge&&prev?{...prev,...d}:d,prev);
+      return st(prev?{...d,criadoPor:d.criadoPor??prev.criadoPor??null,editadoPor:meuId,editadoEm:agora(),...pg}:{...d,criadoPor:d.criadoPor||meuId,...pg});
     }});
   return {
     collection:p=>{const c=raw.collection(p);return {path:c.path,
