@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:161,data:"14/12/2026",titulo:"Zoom nas fotos e documentos",tags:["foto","zoom","ampliar","documento","pdf","nota","máquina"],
+   texto:"Agora dá para ampliar as fotos e os documentos para ver os detalhes (número de série, valores da nota etc.).\n\n- No celular: abra dois dedos sobre a foto, ou toque duas vezes no ponto que quer ver. Com a foto ampliada, arraste com um dedo para andar por ela.\n- No computador: clique duas vezes no ponto, use Ctrl + roda do mouse (ou a pinça do trackpad) e arraste com o mouse.\n- Embaixo aparecem os botões − 100% + (o 100% volta ao tamanho normal).\n\nVale para todas as fotos do app (máquinas, benfeitorias, lançamentos, notas) e também para os PDFs, que ficam mais nítidos quando ampliados.",
+   onde:[{view:"maquinas",l:"Estrutura → Máquinas → Fotos e documentos"}]},
   {v:160,data:"13/12/2026",titulo:"Revisão geral: correções",tags:["backup","estoque","contagem","romaneio","aegro","fotos"],
    texto:"Revisão completa do app, com estas correções:\n\n- Contagem do galpão com data passada: agora compara com o saldo daquele dia (antes usava o saldo de hoje).\n- Romaneio: a ordem dos descontos guardada para cada depósito não estava sendo carregada; agora volta a valer.\n- Backup: passa a guardar também os produtos marcados \"São diferentes\", as ligações de produtos do Aegro e as notas marcadas como diferentes. O backup automático do Drive agora guarda todas as configurações (inclusive as safras anotadas no Histórico da área e as plantadeiras).\n- Atividades do Aegro: os tratamentos de semente tinham ficado com a área igual ao peso da semente (ex.: 7.020 ha). A área foi corrigida para a do talhão, sem mudar a quantidade nem o custo.\n- Fotos e mapa: menos avisos de erro escondidos.",
    onde:[{view:"relatorios",sel:"#backup-box",l:"Painel → Relatórios → Backup"}]},

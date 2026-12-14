@@ -580,6 +580,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 <link rel="stylesheet" href="novidades.css">
 <link rel="stylesheet" href="docs.css">
 <link rel="stylesheet" href="terras.css">
+<link rel="stylesheet" href="zoom.css">
 
 <div class="wrap">
   <header class="head">
@@ -2872,7 +2873,7 @@ $("#f-foto-in").addEventListener("change",e=>{
 });
 function abrirFoto(id){$("#lb-img").src=fotoSrc(id);$("#lb").hidden=false}
 function fecharFoto(){$("#lb").hidden=true;$("#lb-img").removeAttribute("src")}
-$("#lb").onclick=e=>{if(e.target!==$("#lb-img")) fecharFoto()};
+$("#lb").onclick=e=>{if(e.target!==$("#lb-img")) fecharFoto()}; /* zoom.js troca este clique (fecha só sem zoom) */
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#lb").hidden) fecharFoto()});
 function flash(msg){$("#toast").textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(()=>$("#toast").textContent="",3500)}
 
@@ -5654,6 +5655,7 @@ chReset(); resetForm(); renderStats(); renderLista(); renderChuvas(); renderProg
 <script src="ligacoes.js"></script>
 <script src="limpar.js"></script>
 <script src="saida.js"></script>
+<script src="zoom.js"></script>
 <script src="colheita-estoque.js"></script>
 <script>
 (function(){

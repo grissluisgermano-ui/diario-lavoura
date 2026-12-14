@@ -88,12 +88,29 @@
         if(ov.hidden) break;
         const pg=await doc.getPage(i), v0=pg.getViewport({scale:1}), esc_=larg/v0.width, v=pg.getViewport({scale:esc_*dpr});
         const c=document.createElement("canvas"); c.width=v.width; c.height=v.height; c.style.width=(v.width/dpr)+"px"; c.setAttribute("aria-label",`Página ${i}`);
+        c.dataset.bw=v.width/dpr; c._pg=pg; c._esc=esc_; c._r=dpr; // zoom.js amplia pela largura (bw × z); anxPdfNitido redesenha com mais definição
+        if(box._zm&&box._zm.z>1.01) c.style.width=Math.round(v.width/dpr*box._zm.z)+"px";
         box.appendChild(c); await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
       }
       if(doc.numPages>30) box.insertAdjacentHTML("beforeend",`<p class="note">Mostrando 30 de ${doc.numPages} páginas. Use "${/iPhone|iPad|Android/i.test(navigator.userAgent)?"Compartilhar / salvar":"Baixar"}" para ver o resto.</p>`);
       return true;
     }catch(e){ov.hidden=true; ov.innerHTML=""; return false}
   }
+  // v161: com zoom, redesenha as páginas que estão na tela com mais pixels (até ~16 milhões por página)
+  let nitFila=Promise.resolve();
+  window.anxPdfNitido=(box,z)=>{nitFila=nitFila.then(async()=>{
+    const dpr=Math.min(window.devicePixelRatio||1,2), br=box.getBoundingClientRect();
+    for(const c of box.querySelectorAll("canvas")){
+      if(!c._pg||!box.isConnected) continue;
+      const r=c.getBoundingClientRect(); if(r.bottom<br.top-400||r.top>br.bottom+400) continue;
+      const bw=+c.dataset.bw, v0=c._pg.getViewport({scale:c._esc}); let alvo=Math.min(z*dpr,4);
+      const px=v0.width*v0.height*alvo*alvo; if(px>16e6) alvo=Math.sqrt(16e6/(v0.width*v0.height));
+      if(alvo<=c._r*1.2) continue;
+      const v=c._pg.getViewport({scale:c._esc*alvo}), n=document.createElement("canvas"); n.width=v.width; n.height=v.height;
+      try{await c._pg.render({canvasContext:n.getContext("2d"),viewport:v}).promise}catch{continue}
+      const ctx=c.getContext("2d"); c.width=n.width; c.height=n.height; ctx.drawImage(n,0,0); c._r=alvo; void bw;
+    }
+  }).catch(()=>{})};
   window.anxVerPdf=verPdf; window.anxVerVideo=(f,n)=>verVideo(f,n); window.anxEhVideo=ehVideo; window.anxVidMax=25*1024*1024;
   // vídeo: tocador por cima de tudo (mesma janela do PDF)
   function verVideo(file,nome,audio){
