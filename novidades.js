@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:165,data:"15/12/2026",titulo:"Manutenções repetidas tiradas",tags:["manutenção","máquinas","repetida","pulverizador","case","mercedes"],
+   texto:"Saíram as 3 manutenções que estavam em dobro (estão na Lixeira por 30 dias):\n\n- Case Maxxum 165: a cópia da revisão da Bugiu (NF 19800/19801) que tinha ficado presa a uma conta apagada.\n- Mercedes 1938 Frontal: a cópia do Evaldo Anghinoni de 11/11 (ficou a de 12/11, ligada à conta).\n- Pulverizador 4730: a troca de bicos lançada à mão em 10/08/2024 foi juntada na manutenção da NF 23334 do Casarão — a sua descrição e o horímetro passaram para ela.",
+   onde:[{view:"maquinas",l:"Estrutura → Máquinas"}]},
   {v:164,data:"15/12/2026",titulo:"Safra 25/26 do Aegro acertada pelas suas anotações",tags:["aegro","linha do tempo","anotação","produtividade","replante","talhão"],
    texto:"As lavouras da safra 25/26 que vieram do Aegro foram acertadas pelo que você anotou no Histórico da área (a sua anotação vale; o Aegro só completa com as aplicações e adubações):\n\n- Variedade com o nome curto (Neo 510, Zeus, Titanium, CD 1303, Agroceres 8707, Agroeste 1757) no lugar do nome da nota.\n- Talhão 3: Neo 510 em 62,5 ha, replante de Titanium em 54 ha e Zeus em 8,5 ha; colheita nos 62,5 ha.\n- Talhão 4: replante de Titanium nos 50 ha; colheita de 11 a 15/04/2026.\n- Talhão 1: soja Zeus em 37,1 ha; feijão colhido em 07/01.\n- Talhão 2: trigo plantado em 05/07/2025 (a anotação também).\n\nAs sacas que faltavam nos romaneios do Aegro entraram num romaneio \"Ajuste pela anotação\" (fora do saldo de grãos, é safra passada). A produtividade agora é a que você anotou.",
    onde:[{view:"linhatempo",l:"Painel → Linha do tempo"}]},

@@ -361,5 +361,24 @@
     if(n&&window.ponte?.aviso) ponte.aviso("Lavouras do Aegro acertadas pelas suas anotações ("+n+")",true);
   }
   setTimeout(function tentaA(){ if(typeof registros!=="undefined"&&registros.length&&typeof db!=="undefined"&&db&&cfgExtra.aegro!==undefined&&window.rotConfig?.()) ajustaAnot(); else setTimeout(tentaA,3000) },10000);
+  /* v165: manutenções repetidas que o Luis confirmou (15/12/2026). Uma vez (config/aegro.manutRep): apaga (vai para a Lixeira) a cópia
+     da revisão da Bugiu no Case 165 e a do Evaldo no Mercedes 1938 que ficaram presas a contas já apagadas, e junta a troca de bicos
+     do Pulverizador lançada à mão (10/08/2024) na manutenção da NF 23334 do Casarão (07/08/2024): a descrição e o horímetro passam
+     para a da nota, e a lançada à mão sai. */
+  function manutRep(){
+    if(manutRep.feito) return; manutRep.feito=true;
+    if(cfgExtra.aegro?.manutRep) return;
+    const tem=id=>manut.some(m=>m.id===id), del=[];
+    for(const id of ["iJxO713QZkRH1cgFl5nn","r9bdqwKZrWv2GteAM0RV"]) if(tem(id)) del.push(id);
+    const mao=manut.find(m=>m.id==="0yfgHzHOkgfTGBcqpkql"), nota=manut.find(m=>m.id==="uEZqfBlRNM2Bi7sCJBMU");
+    if(mao&&nota){
+      const mud={descricao:"NF 23334 — Casarão · "+(mao.descricao||"").trim()};
+      if(mao.horimetro!=null&&nota.horimetro==null) mud.horimetro=mao.horimetro;
+      db.collection("manutencoes").doc(nota.id).set(mud,{merge:true}).catch(()=>{}); del.push(mao.id)}
+    for(const id of del) db.collection("manutencoes").doc(id).delete().catch(()=>{});
+    db.collection("config").doc("aegro").set({manutRep:new Date().toISOString()},{merge:true}).catch(()=>{});
+    if(del.length&&window.ponte?.aviso) ponte.aviso("Manutenções repetidas tiradas ("+del.length+") — estão na Lixeira",true);
+  }
+  setTimeout(function tentaM(){ if(typeof manut!=="undefined"&&manut.length&&typeof db!=="undefined"&&db&&cfgExtra.aegro!==undefined) manutRep(); else setTimeout(tentaM,3000) },11000);
   window.aegroAtividades={abrir,montar,lerAtividades,lerColheitas,sugere};
 })();
