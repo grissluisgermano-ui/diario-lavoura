@@ -39,7 +39,8 @@
     for(const p of ps){
       const sy=sfReg(p), cu=p.campos?.cultura||"Sem cultura", k0=sy+"|"+sem(cu);
       let g=ult.get(k0);
-      if(g&&(Date.parse(p.data)-Date.parse(g.data))/864e5>60) g=null;
+      // outra lavoura: plantio mais de 60 dias depois, ou depois de uma colheita dessa cultura no talhão (o ciclo anterior já fechou)
+      if(g&&((Date.parse(p.data)-Date.parse(g.data))/864e5>60||registros.some(c=>c.tipo==="colheita"&&!ehProg(c)&&tem(c,t)&&c.data>=g.data&&c.data<p.data&&(!sem(c.campos?.cultura)||sem(c.campos.cultura)===sem(cu))))) g=null;
       if(!g){g={sy,cultura:cu,cultivares:[],area:0,data:p.data,ep:epocaDe(p.data),cob:COB.test(sem(cu)),prods:[],ps:[]}; grp.set(k0+"|"+p.data,g); ult.set(k0,g)}
       g.ps.push(p);
       if(p.campos?.cultivar&&!g.cultivares.includes(p.campos.cultivar)) g.cultivares.push(p.campos.cultivar);
