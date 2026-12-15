@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:166,data:"15/12/2026",titulo:"Duas lavouras da mesma cultura na mesma safra",tags:["feijão","lavoura","resultado","atividades","histórico da área","talhão"],
+   texto:"Quando a mesma cultura é plantada duas vezes na mesma safra em épocas diferentes (ex.: os dois feijões do Talhão 1, de setembro e de fevereiro), cada uma agora é uma lavoura separada também no \"resultado\" e nas \"atividades\" — antes abria as duas juntas.\n\nVale quando o plantio vem mais de 60 dias depois do outro ou depois de uma colheita dessa cultura.",
+   onde:[{view:"linhatempo",l:"Painel → Linha do tempo"}]},
   {v:165,data:"15/12/2026",titulo:"Manutenções repetidas tiradas",tags:["manutenção","máquinas","repetida","pulverizador","case","mercedes"],
    texto:"Saíram as 3 manutenções que estavam em dobro (estão na Lixeira por 30 dias):\n\n- Case Maxxum 165: a cópia da revisão da Bugiu (NF 19800/19801) que tinha ficado presa a uma conta apagada.\n- Mercedes 1938 Frontal: a cópia do Evaldo Anghinoni de 11/11 (ficou a de 12/11, ligada à conta).\n- Pulverizador 4730: a troca de bicos lançada à mão em 10/08/2024 foi juntada na manutenção da NF 23334 do Casarão — a sua descrição e o horímetro passaram para ela.\n\nA revisão da Bugiu (NF 19800/19801) foi dividida: R$ 7.794,07 no Case 165 e R$ 5.150,82 no Farmal 80 (a conta no Financeiro é a mesma).",
    onde:[{view:"maquinas",l:"Estrutura → Máquinas"}]},

@@ -34,7 +34,16 @@
       const k=nk(p.campos.cultura)+"|"+sfReg(p);
       (g.get(k)||g.set(k,{cultura:normCult(p.campos.cultura),sy:sfReg(p),ps:[]}).get(k)).ps.push(p);
     }
-    let ls=[...g.values()];
+    // v166: mesma cultura na mesma safra = lavouras separadas quando o plantio vem mais de 60 dias depois do 1º do grupo
+    // ou depois de uma colheita dessa cultura nos talhões (ex.: feijão das águas e feijão de fevereiro no Talhão 1) — igual ao Histórico da área
+    let ls=[];
+    for(const G of g.values()){
+      const ps=G.ps.sort((a,b)=>a.data.localeCompare(b.data)); let cur=null;
+      for(const p of ps){
+        if(cur&&((Date.parse(p.data)-Date.parse(cur.ps[0].data))/864e5>60||registros.some(c=>c.tipo==="colheita"&&exec(c)&&c.data>=cur.ps[0].data&&c.data<p.data&&(p.talhoes||[]).some(t=>tem(c,t))&&(!c.campos?.cultura||nk(c.campos.cultura)===nk(G.cultura))))) cur=null;
+        if(!cur){cur={cultura:G.cultura,sy:G.sy,ps:[],n:ls.filter(x=>x.cultura===G.cultura&&x.sy===G.sy).length}; ls.push(cur)}
+        cur.ps.push(p)}
+    }
     // v127: cultura com mais de uma variedade na mesma safra → cada variedade é uma lavoura (Soja Neo 510 · Soja BMX Titanium);
     // a lavoura da cultura inteira ("todas as variedades") continua, para o resultado junto
     for(const G of [...ls]){const cvs=[...new Set(G.ps.map(p=>nk(p.campos?.cultivar)))]; if(cvs.length<2) continue;
@@ -48,7 +57,7 @@
       L.plantio=L.ps[0].data;
       L.inicio=L.ps.reduce((m,p)=>{const i=p.campos?.inicio&&p.campos.inicio<p.data?p.campos.inicio:p.data; return i<m?i:m},L.plantio);
       L.cultivares=[...new Set(L.ps.map(p=>p.campos?.cultivar).filter(Boolean))];
-      L.id=nk(L.cultura)+"_"+L.sy+(L.pai?"_"+(L.cv||"sem").replace(/[^a-z0-9]+/g,"-"):"");
+      L.id=nk(L.cultura)+"_"+L.sy+((L.pai||L).n?"_"+(L.pai||L).ps[0].data.replace(/-/g,""):"")+(L.pai?"_"+(L.cv||"sem").replace(/[^a-z0-9]+/g,"-"):"");
       L.psIds=new Set(L.ps.map(p=>p.id));
       L.nome=L.pai?`${L.cultura} ${L.cultivar||"(sem variedade)"} · ${num(L.area)} ha do ${L.talhoes.join(" e ")}`:L.subs?`${L.cultura} (todas as variedades)`:L.cultura;
     }
@@ -257,7 +266,9 @@
   function fecha(){aberto=null; const el=document.getElementById("rlv-tela"); if(el) el.hidden=true; document.body.classList.remove("rlv-aberto")}
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&aberto) fecha()});
   window.rlAbre=abre; window.rlLista=lista; window.rlCalcula=calcula;
-  window.rlIdDe=(cultura,sy)=>nk(cultura)+"_"+sy;
+  // id da lavoura; com a data do plantio, acha a lavoura certa quando a cultura teve mais de uma na safra (v166)
+  window.rlIdDe=(cultura,sy,pl)=>{const b=nk(cultura)+"_"+sy; if(!pl) return b;
+    const L=lista().find(M=>!M.pai&&M.sy===sy&&nk(M.cultura)===nk(cultura)&&M.ps.some(p=>p.data===pl)); return L?L.id:b};
 
   /* ---------- caixa no Resultado da safra ---------- */
   function caixa(){
