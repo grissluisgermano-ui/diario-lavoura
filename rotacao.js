@@ -35,11 +35,12 @@
     const m=new Map(), add=(sy,x)=>{(m.get(sy)||m.set(sy,[]).get(sy)).push(x)};
     const ha=haDe(t);
     const ps=registros.filter(r=>r.tipo==="plantio"&&!ehProg(r)&&tem(r,t)).sort((a,b)=>a.data.localeCompare(b.data));
-    const grp=new Map(); // safra|cultura → junta as variedades
+    const grp=new Map(), ult=new Map(); // safra|cultura → junta as variedades (v163: plantio da mesma cultura mais de 60 dias depois = outra lavoura)
     for(const p of ps){
-      const sy=sfReg(p), cu=p.campos?.cultura||"Sem cultura", k=sy+"|"+sem(cu);
-      let g=grp.get(k);
-      if(!g){g={sy,cultura:cu,cultivares:[],area:0,data:p.data,ep:epocaDe(p.data),cob:COB.test(sem(cu)),prods:[],ps:[]}; grp.set(k,g)}
+      const sy=sfReg(p), cu=p.campos?.cultura||"Sem cultura", k0=sy+"|"+sem(cu);
+      let g=ult.get(k0);
+      if(g&&(Date.parse(p.data)-Date.parse(g.data))/864e5>60) g=null;
+      if(!g){g={sy,cultura:cu,cultivares:[],area:0,data:p.data,ep:epocaDe(p.data),cob:COB.test(sem(cu)),prods:[],ps:[]}; grp.set(k0+"|"+p.data,g); ult.set(k0,g)}
       g.ps.push(p);
       if(p.campos?.cultivar&&!g.cultivares.includes(p.campos.cultivar)) g.cultivares.push(p.campos.cultivar);
       g.area+=Number(p.areas?.[t])||ha;
@@ -63,12 +64,21 @@
       add(g.sy,{sy:g.sy,cultura:g.cultura,cultivares:g.cultivares,area:aPl,prod:sc>0&&aCol>0?sc/aCol:null,
         colhida:cols.length>0,cob:g.cob&&!cols.length,ep:g.cob&&!cols.length?3:g.ep,data:g.data,ini,fim,fimTipo,cols:cols.length});
     }
+    // v163: anotação igual a uma lavoura lançada no app (mesma cultura, mesmo período) fica de fora e vai para m.rep (aviso "anotações repetidas")
+    const apps=[...m.values()].flat(), rep=[];
+    const dia=d=>Date.parse(d)/864e5;
+    const repDe=(x,sy)=>apps.find(a=>{if(sem(a.cultura)!==sem(x.cultura||"")) return false;
+      if(x.plantio){const i0=dia(x.plantio), f0=x.colheita&&x.colheita>x.plantio?dia(x.colheita):i0+120, i1=dia(a.data), f1=dia(a.fim||a.data);
+        if(Math.abs(i0-i1)<=45) return true; const ov=Math.min(f0,f1)-Math.max(i0,i1); return ov>0&&ov>=0.5*Math.min(f0-i0,f1-i1)}
+      return a.sy===sy&&(EPOCAS.findIndex(e=>e[0]===x.epoca)===a.ep||x.epoca==="cobertura"&&a.cob)});
     for(let x of itens) if(x.talhao===t&&Number.isFinite(Number(x.safra))){
       const ep=Math.max(0,EPOCAS.findIndex(e=>e[0]===x.epoca));
       x={...x,...prodVelho(x)};
+      const igual=repDe(x,Number(x.safra)); if(igual){rep.push({x,a:igual}); continue}
       add(Number(x.safra),{cultura:x.cultura||"Sem cultura",cultivares:x.cultivar?[x.cultivar]:[],area:Number(x.area)||null,prod:Number(x.prod)>0?Number(x.prod):null,
         cob:x.epoca==="cobertura",ep,manual:true,id:x.id,obs:x.obs||"",prodInfo:x.prodInfo||null,data:x.plantio||null,plantio:x.plantio||null,colheita:x.colheita||null});
     }
+    m.rep=rep;
     for(const l of m.values()) l.sort((a,b)=>(a.data&&b.data?String(b.data).localeCompare(String(a.data)):0)||b.ep-a.ep); // mais recente primeiro (anotação sem data: pela época)
     return m;
   }
@@ -158,7 +168,7 @@
         if(x.colheita&&x.colheita>pl){fim=x.colheita; tipo="colheita"} else {fim=isoAdd(pl,a[2]); aprox=true; tipo=tipo||"aprox"}
       }
       if(!pl||!fim||fim<pl) continue;
-      out.push({...x,sy,ini,pl,fim,aprox,tipo,k:x.manual?"m|"+x.id:"a|"+sem(x.cultura)+"|"+sy});
+      out.push({...x,sy,ini,pl,fim,aprox,tipo,k:x.manual?"m|"+x.id:"a|"+sem(x.cultura)+"|"+sy+"|"+x.data});
     }
     out.sort((a,b)=>a.ini.localeCompare(b.ini));
     // linhas: cada barra na 1ª linha em que não encosta em outra
@@ -309,7 +319,7 @@
       <p class="note lt-leg">Toque numa barra para ver os detalhes. Parte mais clara = manejo antes do plantio · contorno tracejado = data aproximada (safra anotada sem as datas) · ▸ = ainda no campo · ◆ = correção de solo (calcário, gesso, cloreto…), com a faixa clara das safras em que o custo está sendo dividido. As safras de antes do app são anotadas no talhão: Painel → toque no talhão → Histórico da área → + Anotar safra passada.</p>`;
     box.querySelector(".lt-zoom").innerHTML=LT_Z.map(([k,l])=>`<button type="button" class="lt-z${ltZoom===k?" on":""}" data-ltz="${k}">${l}</button>`).join("");
     box.querySelector(".lt-fts").innerHTML=todos.length>1?`<button type="button" class="lt-z lt-ft${ts.length===todos.length?" on":""}" data-ltft="__todos">Todos</button>`+todos.map(t=>`<button type="button" class="lt-z lt-ft${ocT.has(t)?"":" on"}" data-ltft="${esc(t)}">${esc(t)}</button>`).join(""):"";
-    box.querySelector(".lt-cbox").innerHTML=ltCorrTem(todos)?ltChk():"";
+    box.querySelector(".lt-cbox").innerHTML=(ltCorrTem(todos)?ltChk():"")+repBox(repTodas()); repLiga(box);
     box.querySelector("[data-ltcorr]")?.addEventListener("change",e=>{ltCorrMuda(e.target.checked); ltGeral()});
     box.querySelectorAll("[data-ltz]").forEach(b=>b.onclick=()=>{ltZoom=b.dataset.ltz; try{localStorage.setItem("lt-zoom",ltZoom)}catch{} ltGeral()});
     box.querySelectorAll("[data-ltft]").forEach(b=>b.onclick=()=>{const k=b.dataset.ltft;
@@ -324,11 +334,21 @@
   window.ltItens=ltItens;
 
   // caixa na tela do talhão
+  // anotações repetidas (v163)
+  const repLinha=({x,a})=>`<li><b>${esc(x.talhao)}</b> · ${esc(x.cultura)} ${safraLab(Number(x.safra))}: anotação ${x.area?num(x.area)+" ha":""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha`:""}${x.plantio?` · plantio ${dtc(x.plantio)}`:""} — lançada no app ${a.area?num(Math.round(a.area*10)/10)+" ha":""}${a.prod?` · ${num(Math.round(a.prod*10)/10)} sc/ha`:""} · plantio ${dtc(a.data)}${x.prod&&a.prod&&Math.abs(x.prod-a.prod)>0.1*x.prod?` <b class="falta">— produtividade diferente: confira os romaneios</b>`:""} <button type="button" class="link" data-rotrep="${esc(x.id)}">apagar esta</button></li>`;
+  const repBox=lst=>lst.length?`<div class="rot-rep"><p><b>⚠️ ${lst.length} anotaç${lst.length===1?"ão repetida":"ões repetidas"}</b> — a mesma lavoura já está lançada no app (plantio importado ou lançado). A anotação não aparece mais na linha do tempo nem no histórico; confira os números e apague.</p><ul>${lst.map(repLinha).join("")}</ul>
+    <button type="button" class="btn ghost" data-rotrep="${esc(lst.map(r=>r.x.id).join(","))}">Apagar ${lst.length===1?"a anotação repetida":`as ${lst.length} anotações repetidas`}</button></div>`:"";
+  const repTodas=()=>ltTalhoes().flatMap(t=>historico(t).rep||[]);
+  window.rotRepetidas=repTodas;
+  const repLiga=el=>el.querySelectorAll("[data-rotrep]").forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.conf){b.dataset.conf=1; b.textContent="toque de novo para apagar"; return}
+    const ids=new Set(b.dataset.rotrep.split(",")); b.disabled=true;
+    try{await grava(itens.filter(i=>!ids.has(i.id))); window.ponte?.aviso?.(`${ids.size} anotaç${ids.size===1?"ão apagada":"ões apagadas"}.`,true)}catch{b.disabled=false}});
   window.rotBloco=t=>{
     const h=historico(t), sys=[...h.keys()].sort((a,b)=>b-a), cur=safraDe(todayISO());
     const ed=form&&form.t===t?form:null, xEd=ed?.id?itens.find(i=>i.id===ed.id):null;
     const linha=x=>`<li class="rot-it${x.cob?" rot-cob":""}"><span class="rot-c">${nomeC(x)}${x.cultivares.length?` · ${esc(x.cultivares.join(", "))}`:""}</span><span class="rot-n">${x.area?`${num(x.area)} ha`:""}${x.prod?` · ${num(Math.round(x.prod*10)/10)} sc/ha${totTxt(x)}`:x.colhida===false&&!x.cob&&!x.manual?" · ainda no campo":""}${x.plantio?` · plantio ${dtc(x.plantio)}${x.colheita?`, colheita ${dtc(x.colheita)} (${Math.round((Date.parse(x.colheita)-Date.parse(x.plantio))/864e5)} dias)`:""}`:""}${x.obs?` · ${esc(x.obs)}`:""}${x.manual?` <button type="button" class="link rot-ed" data-roted="${x.id}" aria-label="Editar anotação">editar</button>`:""}${!x.manual&&window.rlAbre?` <button type="button" class="link rot-ed" data-rlab="${window.rlIdDe(x.cultura,x.sy)}">resultado</button>`:""}${!x.manual?atvBt(t,x):""}</span>${!x.manual&&atvAb.has(t+"|"+atvK(x))?atvLista(t,x):""}</li>`;
-    return `${ltBloco(t)}<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
+    return `${repBox(h.rep||[])}${ltBloco(t)}<details class="rot-box"${ed||rotAberto.has(t)?" open":""} data-rott="${esc(t)}">
       <summary>Histórico da área <small>rotação de culturas${sys.length?` · ${sys.length} safra${sys.length===1?"":"s"}`:""}</small></summary>
       ${sys.length?`<ul class="rot-l">${sys.map(y=>`<li class="rot-sf"><b>${safraLab(y)}${y===cur?" <small>(atual)</small>":""}</b><ul>${h.get(y).map(linha).join("")}</ul></li>`).join("")}</ul>`
         :`<p class="note">Nada lançado ainda. Anote as culturas das safras de antes do app para ver a rotação do talhão.</p>`}
@@ -338,7 +358,7 @@
   };
   const rotAberto=new Set();
   window.rotLiga=(el,redesenha)=>{
-    ltLiga(el,redesenha);
+    ltLiga(el,redesenha); repLiga(el);
     el.querySelectorAll("details.rot-box[data-rott]").forEach(d=>d.addEventListener("toggle",()=>{d.open?rotAberto.add(d.dataset.rott):rotAberto.delete(d.dataset.rott)}));
     el.querySelectorAll("[data-rotnova]").forEach(b=>b.onclick=()=>{form={t:b.dataset.rotnova,id:null}; rotAberto.add(form.t); redesenha(); el.querySelector(".rot-cu")?.focus()});
     el.querySelectorAll("[data-roted]").forEach(b=>b.onclick=()=>{const x=itens.find(i=>i.id===b.dataset.roted); if(!x) return; form={t:x.talhao,id:x.id}; redesenha()});

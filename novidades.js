@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:163,data:"15/12/2026",titulo:"Linha do tempo sem culturas repetidas",tags:["linha do tempo","rotação","histórico da área","anotação","repetida","talhão"],
+   texto:"Quando uma safra anotada à mão no Histórico da área é a mesma lavoura que já está lançada no app (por exemplo, importada do Aegro), a anotação não aparece mais na linha do tempo nem no histórico.\n\nNo Painel → Linha do tempo (e na tela do talhão) aparece uma caixa amarela com as anotações repetidas, comparando a anotação com o que está lançado (área e produtividade), com \"apagar esta\" em cada uma e um botão para apagar todas.\n\nTambém: duas lavouras da mesma cultura no mesmo talhão e na mesma safra (ex.: feijão das águas e feijão da safrinha) agora aparecem separadas, cada uma com a sua barra.",
+   onde:[{view:"linhatempo",sel:".rot-rep",l:"Painel → Linha do tempo"}]},
   {v:162,data:"14/12/2026",titulo:"Observações e fabricante nas máquinas",tags:["máquina","benfeitoria","fabricante","placa","renavam","observações","aegro","patrimônio"],
    texto:"Máquinas e benfeitorias ganharam o campo Observações (no botão Editar do cartão) — bom para placa, Renavam, número de série, o que acompanha a máquina etc. Aparece no cartão, na planilha e no Perguntar.\n\nCom as telas do Aegro, o app preencheu sozinho (só onde estava vazio):\n- O fabricante de 27 máquinas (John Deere, Case IH, Stara, Jan, Kuhn, Stihl…).\n- As placas da Ranger, dos dois Mercedes, da Bros e da carroceria Guerra. O Renavam, se quiser, digite em Observações.\n- Observações da STS (plataforma 622 incluída no valor), da plataforma de milho, da bazuca estacionária e da balança bovina.",
    onde:[{view:"maquinas",l:"Estrutura → Máquinas → Editar"}]},

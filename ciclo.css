@@ -143,3 +143,6 @@ body.ct-aberto{overflow:hidden}
 .lt-cores i.lt-ldm{width:10px;height:10px;border-radius:1px;transform:rotate(45deg);margin:0 2px}
 .lt-cores i.lt-lfx{width:18px;height:6px;border-radius:3px}
 .lt-dm{cursor:pointer}
+
+/* v163 anotações repetidas */
+.rot-rep{border:1px solid #e3c46b;background:#fff8e1;border-radius:10px;padding:10px 12px;margin:8px 0}.rot-rep p{margin:0 0 6px}.rot-rep ul{margin:0 0 8px;padding-left:18px;font-size:.9rem}.rot-rep li{margin:2px 0}
