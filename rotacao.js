@@ -173,7 +173,10 @@
     }
     out.sort((a,b)=>a.ini.localeCompare(b.ini));
     // linhas: cada barra na 1ª linha em que não encosta em outra
-    const fins=[]; for(const x of out){let i=fins.findIndex(f=>f<=x.ini); if(i<0){i=fins.length; fins.push("")} fins[i]=x.fim; x.lane=i}
+    // v167: o manejo antes do plantio (parte clara) pode encostar na cultura anterior da mesma área — a cultura seguinte fica
+    // na mesma linha, e a parte clara começa onde a anterior termina (antes ia para uma 2ª linha só por causa da dessecação)
+    const fins=[]; for(const x of out){let i=fins.findIndex(f=>f<=x.ini); if(i<0) i=fins.findIndex(f=>f<=x.pl); if(i<0){i=fins.length; fins.push("")}
+      if(fins[i]&&fins[i]>x.ini) x.iniV=fins[i]; fins[i]=x.fim; x.lane=i}
     return {itens:out,lanes:Math.max(1,fins.length)};
   }
   const LT_Z=[["tudo","Tudo"],["5","5 safras"],["2","2 safras"],["1","1 safra"]];
@@ -224,7 +227,7 @@
       g+=`<text x="6" y="${B.y+14}" class="lt-tn">${esc(B.t)} <tspan class="lt-tha">${num(haDe(B.t))} ha</tspan></text>`;
     }
     for(const x of its){
-      const B=blocos.find(o=>o.t===x.t), a=X(x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=B.y+CAB+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.kk;
+      const B=blocos.find(o=>o.t===x.t), a=X(x.iniV||x.ini), p=X(x.pl), b=Math.max(X(x.fim),p+3), y=B.y+CAB+x.lane*LH+4, c=ltCor(x.cultura), on=sel===x.kk;
       const w=b-a, pv=x.prod?num(Math.round(x.prod*10)/10):"", cabe=(t,px=6.3)=>t.length*px+10+(x.tipo==="campo"?12:0)<=w;
       g+=`<g class="lt-bar${on?" on":""}" data-ltk="${esc(x.kk)}" tabindex="0" role="button" aria-label="${esc(x.t+": "+x.cultura+" "+brDate(x.pl))}">`;
       if(p>a) g+=`<rect x="${a}" y="${y}" width="${p-a}" height="${BH}" rx="5" fill="${c}" opacity=".35"/>`;

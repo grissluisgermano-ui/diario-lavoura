@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:167,data:"15/12/2026",titulo:"Linha do tempo: culturas seguidas na mesma linha",tags:["linha do tempo","aveia","dessecação","manejo","talhão"],
+   texto:"Quando uma cultura vem logo depois da outra na mesma área (ex.: aveia e depois soja, milho ou feijão), as duas agora ficam na mesma linha. Antes a parte clara do manejo antes do plantio (dessecação) encostava na aveia e jogava a cultura nova para uma segunda linha.\n\nDuas linhas só aparecem quando as lavouras estão no campo ao mesmo tempo em áreas diferentes do talhão.",
+   onde:[{view:"linhatempo",l:"Painel → Linha do tempo"}]},
   {v:166,data:"15/12/2026",titulo:"Duas lavouras da mesma cultura na mesma safra",tags:["feijão","lavoura","resultado","atividades","histórico da área","talhão"],
    texto:"Quando a mesma cultura é plantada duas vezes na mesma safra em épocas diferentes (ex.: os dois feijões do Talhão 1, de setembro e de fevereiro), cada uma agora é uma lavoura separada também no \"resultado\" e nas \"atividades\" — antes abria as duas juntas.\n\nVale quando o plantio vem mais de 60 dias depois do outro ou depois de uma colheita dessa cultura.",
    onde:[{view:"linhatempo",l:"Painel → Linha do tempo"}]},
