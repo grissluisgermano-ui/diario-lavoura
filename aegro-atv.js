@@ -332,7 +332,7 @@
     aeg_3b4brr:{cv:"Zeus",area:37.1}, aeg_jjrega:{area:37.1,sc:1841},
     aeg_ijt5jj:{cv:"CD 1303"}, aeg_19x2n3y:{cv:"Zeus"},
     aeg_15flrln:{cv:"Neo 510"}, aeg_41i9y1:{cv:"Zeus (replante)"}, aeg_7elxks:{cv:"Titanium (replante)",area:54}, aeg_jjregc:{area:62.5,sc:4349},
-    aeg_14b8jq3:{cv:"Titanium"}, aeg_6a8pp8:{cv:"Titanium (replante)"}, aeg_jjregd:{data:"2026-05-15",sc:3412},
+    aeg_14b8jq3:{cv:"Titanium"}, aeg_6a8pp8:{cv:"Titanium (replante)"}, aeg_jjregd:{data:"2026-04-11",fim:"2026-04-15",sc:3412},
     aeg_1enkw07:{cv:"Agroceres 8707"}, aeg_1fry3vs:{cv:"Agroeste 1757"}
   };
   function ajustaAnot(){
@@ -343,16 +343,20 @@
       const r=registros.find(x=>x.id===id); if(!r) continue;
       const t=(r.talhoes||[])[0], m={};
       if(a.cv!=null) m.campos={...(r.campos||{}),cultivar:a.cv};
-      if(a.data) m.data=a.data;
+      if(a.data) m.data=a.data; if(a.fim) m.dataFim=a.fim;
       if(a.area&&t){m.areas={...(r.areas||{}),[t]:a.area};
         const tot=Object.values(m.areas).reduce((s,v)=>s+(+v||0),0);
         if(r.custoHa!=null) m.custoTotal=+(r.custoHa*tot).toFixed(2); if(r.custoHaLiq!=null) m.custoTotalLiq=+(r.custoHaLiq*tot).toFixed(2)}
       if(a.sc){const rs=(r.romaneios||[]).filter(x=>!x.ajusteAnot), tem=rs.reduce((s,x)=>s+(+x.sacas||0),0), f=+(a.sc-tem).toFixed(2);
-        if(f>0.5) m.romaneios=[...rs,{numero:"Ajuste pela anotação",sacas:f,data:m.data||r.data,local:"",ajusteAnot:true,obs:"Sacas que faltavam nos romaneios do Aegro (produção anotada: "+a.sc+" sc)"}]}
+        if(f>0.5) m.romaneios=[...rs,{numero:"Ajuste pela anotação",sacas:f,data:a.fim||m.data||r.data,local:"",ajusteAnot:true,obs:"Sacas que faltavam nos romaneios do Aegro (produção anotada: "+a.sc+" sc)"}]}
       if(Object.keys(m).length){db.collection("registros").doc(id).set(m,{merge:true}).catch(()=>{}); n++}
     }
-    const rc=window.rotConfig?.(); const tr=rc?.itens?.find(x=>x.id==="rmxgcigik"&&x.plantio==="2025-05-07");
-    if(tr) db.collection("config").doc("rotacao").set({itens:rc.itens.map(x=>x===tr?{...x,plantio:"2025-07-05",safra:2025,epoca:"inverno"}:x)}).catch(()=>{});
+    // anotações: trigo do T2 plantado em 05/07/2025; soja do T4 colhida de 11 a 15/04/2026 (estava 15/05)
+    const AN={rmxgcigik:x=>x.plantio==="2025-05-07"?{plantio:"2025-07-05",safra:2025,epoca:"inverno"}:null,
+              rmxgfmb9k:x=>x.colheita==="2026-05-15"?{colheita:"2026-04-15"}:null};
+    const rc=window.rotConfig?.(); let mud=false;
+    const its=(rc?.itens||[]).map(x=>{const f=AN[x.id]&&AN[x.id](x); if(f){mud=true; return {...x,...f}} return x});
+    if(mud) db.collection("config").doc("rotacao").set({itens:its}).catch(()=>{});
     db.collection("config").doc("aegro").set({ajusteAnot:new Date().toISOString()},{merge:true}).catch(()=>{});
     if(n&&window.ponte?.aviso) ponte.aviso("Lavouras do Aegro acertadas pelas suas anotações ("+n+")",true);
   }

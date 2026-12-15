@@ -59,7 +59,7 @@
       // sem nenhum dos dois: até o próximo plantio de outra cultura no talhão; sem isso, ainda no campo (até hoje) ou ~5 meses (antiga)
       const ini=g.ps.reduce((m,p)=>{const i=p.campos?.inicio&&p.campos.inicio<p.data?p.campos.inicio:p.data; return i<m?i:m},g.data);
       const enc=g.ps.map(p=>p.campos?.encerrada).filter(Boolean).sort().pop();
-      let fim=cols.length?cols.map(c=>c.data).sort().pop():enc||null, fimTipo=cols.length?"colheita":enc?"encerrada":null;
+      let fim=cols.length?cols.map(c=>c.dataFim||c.data).sort().pop():enc||null, fimTipo=cols.length?"colheita":enc?"encerrada":null;
       if(!fim){const q=gs.filter(o=>o!==g&&sem(o.cultura)!==kc&&o.data>g.data).map(o=>o.data).sort()[0];
         if(q){fim=q; fimTipo="proximo"} else if((Date.parse(todayISO())-Date.parse(g.data))/864e5<300){fim=todayISO(); fimTipo="campo"} else {fim=new Date(Date.parse(g.data)+150*864e5).toISOString().slice(0,10); fimTipo="aprox"}}
       add(g.sy,{sy:g.sy,cultura:g.cultura,cultivares:g.cultivares,area:aPl,prod:sc>0&&aCol>0?sc/aCol:null,
