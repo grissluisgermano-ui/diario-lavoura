@@ -323,5 +323,39 @@
     }
   }
   setTimeout(function tentaP(){ if(typeof maquinas!=="undefined"&&maquinas.length&&typeof benf!=="undefined"&&benf.length&&typeof db!=="undefined"&&db) completaPatrimonio(); else setTimeout(tentaP,3000) },9000);
+  /* v164: a anotação do Luis (Histórico da área) é a mestra; o Aegro só completa com as atividades. Acerta uma vez (marca
+     config/aegro.ajusteAnot) os plantios/colheitas importados da safra 25/26 pelo que ele anotou e confirmou: variedade com o nome
+     curto, replantes do T3 (54 ha Titanium + 8,5 ha Zeus) e do T4 (50 ha), áreas e datas da anotação, e as sacas que faltam nos
+     romaneios do Aegro entram num romaneio "Ajuste pela anotação" (a colheita do Aegro já é foraSaldo). Trigo do T2: plantio 05/07/2025. */
+  const AJ={
+    aeg_280eor:{cv:""}, aeg_1h2hwb2:{data:"2026-01-07"},
+    aeg_3b4brr:{cv:"Zeus",area:37.1}, aeg_jjrega:{area:37.1,sc:1841},
+    aeg_ijt5jj:{cv:"CD 1303"}, aeg_19x2n3y:{cv:"Zeus"},
+    aeg_15flrln:{cv:"Neo 510"}, aeg_41i9y1:{cv:"Zeus (replante)"}, aeg_7elxks:{cv:"Titanium (replante)",area:54}, aeg_jjregc:{area:62.5,sc:4349},
+    aeg_14b8jq3:{cv:"Titanium"}, aeg_6a8pp8:{cv:"Titanium (replante)"}, aeg_jjregd:{data:"2026-05-15",sc:3412},
+    aeg_1enkw07:{cv:"Agroceres 8707"}, aeg_1fry3vs:{cv:"Agroeste 1757"}
+  };
+  function ajustaAnot(){
+    if(ajustaAnot.feito) return; ajustaAnot.feito=true;
+    if(cfgExtra.aegro?.ajusteAnot) return;
+    let n=0;
+    for(const [id,a] of Object.entries(AJ)){
+      const r=registros.find(x=>x.id===id); if(!r) continue;
+      const t=(r.talhoes||[])[0], m={};
+      if(a.cv!=null) m.campos={...(r.campos||{}),cultivar:a.cv};
+      if(a.data) m.data=a.data;
+      if(a.area&&t){m.areas={...(r.areas||{}),[t]:a.area};
+        const tot=Object.values(m.areas).reduce((s,v)=>s+(+v||0),0);
+        if(r.custoHa!=null) m.custoTotal=+(r.custoHa*tot).toFixed(2); if(r.custoHaLiq!=null) m.custoTotalLiq=+(r.custoHaLiq*tot).toFixed(2)}
+      if(a.sc){const rs=(r.romaneios||[]).filter(x=>!x.ajusteAnot), tem=rs.reduce((s,x)=>s+(+x.sacas||0),0), f=+(a.sc-tem).toFixed(2);
+        if(f>0.5) m.romaneios=[...rs,{numero:"Ajuste pela anotação",sacas:f,data:m.data||r.data,local:"",ajusteAnot:true,obs:"Sacas que faltavam nos romaneios do Aegro (produção anotada: "+a.sc+" sc)"}]}
+      if(Object.keys(m).length){db.collection("registros").doc(id).set(m,{merge:true}).catch(()=>{}); n++}
+    }
+    const rc=window.rotConfig?.(); const tr=rc?.itens?.find(x=>x.id==="rmxgcigik"&&x.plantio==="2025-05-07");
+    if(tr) db.collection("config").doc("rotacao").set({itens:rc.itens.map(x=>x===tr?{...x,plantio:"2025-07-05",safra:2025,epoca:"inverno"}:x)}).catch(()=>{});
+    db.collection("config").doc("aegro").set({ajusteAnot:new Date().toISOString()},{merge:true}).catch(()=>{});
+    if(n&&window.ponte?.aviso) ponte.aviso("Lavouras do Aegro acertadas pelas suas anotações ("+n+")",true);
+  }
+  setTimeout(function tentaA(){ if(typeof registros!=="undefined"&&registros.length&&typeof db!=="undefined"&&db&&cfgExtra.aegro!==undefined&&window.rotConfig?.()) ajustaAnot(); else setTimeout(tentaA,3000) },10000);
   window.aegroAtividades={abrir,montar,lerAtividades,lerColheitas,sugere};
 })();
