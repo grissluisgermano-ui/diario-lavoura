@@ -376,9 +376,16 @@
       if(mao.horimetro!=null&&nota.horimetro==null) mud.horimetro=mao.horimetro;
       db.collection("manutencoes").doc(nota.id).set(mud,{merge:true}).catch(()=>{}); del.push(mao.id)}
     for(const id of del) db.collection("manutencoes").doc(id).delete().catch(()=>{});
+    // revisão da Bugiu (NF 19800/19801): R$ 7.794,07 do Case 165 + R$ 5.150,82 do Farmal 80 — cada trator com a sua parte
+    const ps=(window.finLig?.lanc?.()||[]).filter(l=>l.grupo==="mxf3h5my9kv4n");
+    if(ps.length&&window.finCriaServicos){
+      const its=(ps[0].itens||[]).map(i=>/farmal/i.test(i.desc||"")&&!i.maquinaId?{...i,maquinaId:"pat_mq_case-farmal-80"}:i);
+      for(const l of ps) db.collection("fin_lanc").doc(l.id).set({itens:its},{merge:true}).catch(()=>{});
+      window.finCriaServicos(its,{data:"2026-10-09",fornecedor:ps[0].pessoa||"Bugiu Tratores LTDA",nf:ps[0].nf||"19800/19801",chave:ps[0].chave||"",finId:"mxf3h5my9kv4n",catConta:ps[0].categoria||"manutencao",maquinaId:ps[0].maquinaId}).catch(()=>{});
+    }
     db.collection("config").doc("aegro").set({manutRep:new Date().toISOString()},{merge:true}).catch(()=>{});
     if(del.length&&window.ponte?.aviso) ponte.aviso("Manutenções repetidas tiradas ("+del.length+") — estão na Lixeira",true);
   }
-  setTimeout(function tentaM(){ if(typeof manut!=="undefined"&&manut.length&&typeof db!=="undefined"&&db&&cfgExtra.aegro!==undefined) manutRep(); else setTimeout(tentaM,3000) },11000);
+  setTimeout(function tentaM(){ if(typeof manut!=="undefined"&&manut.length&&typeof db!=="undefined"&&db&&cfgExtra.aegro!==undefined&&window.finLig?.pronto?.()) manutRep(); else setTimeout(tentaM,3000) },11000);
   window.aegroAtividades={abrir,montar,lerAtividades,lerColheitas,sugere};
 })();
