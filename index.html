@@ -394,6 +394,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .nf-ret{display:flex;flex-direction:column;gap:2px;border:1px solid #6b8f3a;background:rgba(46,125,50,.08);border-radius:8px;padding:10px 12px;margin:6px 0}
 .nf-ret span{font-size:.88rem}
 .ctr-it{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:4px}.ctr-it:first-of-type{border-top:0}.ctr-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ctr-nums div{background:var(--sunk);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}.ctr-nums span{font-size:.75rem;color:var(--muted)}.ctr-nums b{font-family:var(--f-mono);font-size:.9rem}.ctr-st{font-size:.88rem}.ctr-st.ok{color:var(--ok,#2e7d32)}.ctr-st.atn{color:#b26a00}.ctr-st.ruim{color:var(--danger)}
+.es-grupos{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px;align-items:center}.es-gr{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font:inherit;font-size:.92rem;cursor:pointer;color:inherit}.es-gr small{opacity:.65;margin-left:2px}.es-gr.on{background:var(--tab-on);border-color:var(--tab-on);color:var(--tab-on-ink);font-weight:600}.es-gr-q{font-size:.85rem;opacity:.7}
 .es-zbt{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r)}
 .es-z-t{font-size:.85rem;color:var(--muted)}
 .es-z-l{display:flex;flex-wrap:wrap;gap:6px}
@@ -946,6 +947,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     </div>
     <div class="es-pane" data-pane="produtos">
     <div class="field"><label for="es-busca">Buscar no estoque</label><input id="es-busca" type="search" placeholder="Nome comercial ou princípio ativo"></div>
+    <div id="es-grupos" class="es-grupos" role="tablist" aria-label="Tipo de produto"></div>
     <div id="es-lista" class="es-lista"></div>
     </div>
     <datalist id="dl-estoque"></datalist>
@@ -2565,6 +2567,17 @@ function esSemFin(e,d,sf){
 }
 const esAbertos=new Set();
 let esZeros=false;
+// v168: lista do estoque separada em Defensivos · Fertilizantes · Sementes (pedido do Luis) — pela classe do produto e, sem classe, pelo nome
+const ES_GRUPOS=[["def","Defensivos"],["fert","Fertilizantes"],["sem","Sementes"],["todos","Todos"]];
+function esGrupo(e){
+  const c=String(e.classe||"").toLowerCase(), n=(String(e.comercial||"")+" "+String(e.generico||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(e.unidade==="emb"||/semente/.test(c)||/\bsemente/.test(n)) return "sem";
+  if(/fertiliz|corretivo|adubo/.test(c)) return "fert";
+  if(/fungic|herbic|insetic|acaric|nematic|adjuv|oleo|regulador/.test(c)) return "def";
+  if(/\bfert|adubo|ureia|sulfato|cloreto|\bkcl\b|calcar|gesso|dolomit|superfosf|\bmap\b|\d{2}[-. ]\d{2}[-. ]\d{2}|yara|boro|zinco|cobre|manganes|\bmn\b|molibd|co-mo|foliar|thiotrac|foltron|target|brandt|tritek|stimulate|bioestim/.test(n)) return "fert";
+  return "def"; // o resto (herbicidas, fungicidas, inseticidas, adjuvantes, reguladores como o Moddus) é defensivo
+}
+let esGrupoSel=(()=>{try{return localStorage.getItem("es-grupo")||"def"}catch{return "def"}})();
 function renderEstoque(){
   // o app redesenha a lista quando chega qualquer novidade da nuvem: guarda o que está sendo digitado na edição
   const peAtual=document.querySelector(".pe-form"), peRasc=peAtual?[...peAtual.querySelectorAll("input,select")].map(i=>i.value):null, peFoco=peAtual?[...peAtual.querySelectorAll("input,select")].indexOf(document.activeElement):-1;
@@ -2575,12 +2588,19 @@ function renderEstoque(){
   $("#es-zero").textContent=rs.filter(x=>x.s.saldo<=0).length;
   // produto zerado (saldo 0, nada reservado) some da lista — volta pela busca ou por "Mostrar os zerados"
   const zerado=({e,s})=>Math.abs(Number(s.saldo)||0)<ZERO_EST&&!esAbertos.has(e.id)&&esEdit!==e.id;
-  const achou=rs.filter(({e})=>!q||(e.comercial+" "+(e.generico||"")).toLowerCase().includes(q));
+  // abas por tipo de produto (a busca procura em todos)
+  const cnt={}; for(const {e,s} of rs){const g=esGrupo(e); if(Math.abs(Number(s.saldo)||0)>=ZERO_EST) cnt[g]=(cnt[g]||0)+1}
+  if(!ES_GRUPOS.some(([k])=>k===esGrupoSel)) esGrupoSel="def";
+  const gb=$("#es-grupos"); if(gb){gb.innerHTML=ES_GRUPOS.map(([k,l])=>{const n=k==="todos"?Object.values(cnt).reduce((a,b)=>a+b,0):(cnt[k]||0);
+      return `<button type="button" role="tab" class="es-gr${!q&&esGrupoSel===k?" on":""}" aria-selected="${!q&&esGrupoSel===k}" data-esgr="${k}">${l} <small>${n}</small></button>`}).join("")+(q?`<span class="es-gr-q">buscando em todos</span>`:"");
+    gb.querySelectorAll("[data-esgr]").forEach(b=>b.onclick=()=>{esGrupoSel=b.dataset.esgr; try{localStorage.setItem("es-grupo",esGrupoSel)}catch{} if($("#es-busca").value){$("#es-busca").value=""} renderEstoque()})}
+  const noGrupo=({e})=>q||esGrupoSel==="todos"||esGrupo(e)===esGrupoSel;
+  const achou=rs.filter(({e})=>!q||(e.comercial+" "+(e.generico||"")).toLowerCase().includes(q)).filter(noGrupo);
   const vis=q?achou:achou.filter(x=>!zerado(x));
   const zs=q?[]:achou.filter(zerado);
   const zBt=zs.length?`<div class="es-zbt"><span class="es-z-t">Produtos com saldo zero (${zs.length}) — toque para abrir:</span><span class="es-z-l">${zs.map(({e,s})=>`<button type="button" class="es-z-b" data-esab="${e.id}">${esc(e.comercial)}${Number(s.programado)>0?` <small>· ${num(s.programado)} ${esc(e.unidade)} reservado</small>`:""}</button>`).join("")}</span></div>`:"";
   if(!estoque.length){$("#es-lista").innerHTML=`<div class="empty">Nenhum produto no estoque ainda.<br>Lance a primeira compra no formulário acima.</div>`;return}
-  if(!vis.length){$("#es-lista").innerHTML=(q?`<div class="empty">Nenhum produto com esse nome.</div>`:`<div class="empty">Todos os produtos estão zerados.</div>`)+zBt; $("#es-lista").querySelectorAll("[data-esab]").forEach(b=>b.onclick=()=>{esAbertos.add(b.dataset.esab); renderEstoque()}); return}
+  if(!vis.length){$("#es-lista").innerHTML=(q?`<div class="empty">Nenhum produto com esse nome.</div>`:`<div class="empty">${esGrupoSel==="todos"?"Todos os produtos estão zerados.":"Nenhum produto com saldo nesta aba."}</div>`)+zBt; $("#es-lista").querySelectorAll("[data-esab]").forEach(b=>b.onclick=()=>{esAbertos.add(b.dataset.esab); renderEstoque()}); return}
   // lista enxuta: uma linha por produto (nome, princípio ativo, saldo); tocar abre o quadro completo
   $("#es-lista").innerHTML=vis.map(({e,s})=>{const ab=esAbertos.has(e.id)||esEdit===e.id; return `<article class="pc es-item ${ab?"open":""} ${s.saldo<=0?"zero":""}">
     <button type="button" class="es-lin" data-esab="${e.id}" aria-expanded="${ab}">
