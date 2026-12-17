@@ -2572,9 +2572,12 @@ const ES_GRUPOS=[["def","Defensivos"],["fert","Fertilizantes"],["sem","Sementes"
 function esGrupo(e){
   const c=String(e.classe||"").toLowerCase(), n=(String(e.comercial||"")+" "+String(e.generico||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   if(e.unidade==="emb"||/semente/.test(c)||/\bsemente/.test(n)) return "sem";
+  // Fertilizantes = só os sólidos de plantio e a lanço (adubos NPK, ureia, cloreto, sulfato, calcário, gesso); foliares (líquidos) ficam nos defensivos (pedido do Luis)
+  const liq=/^(l|ml)$/i.test(String(e.unidade||"").trim())||/foliar|\bgl\b|\/\s*5\s*lts?|\blts?\b|\bkit\b|aminoacid|octaborat|algas/.test(n);
+  if(liq) return "def";
   if(/fertiliz|corretivo|adubo/.test(c)) return "fert";
   if(/fungic|herbic|insetic|acaric|nematic|adjuv|oleo|regulador/.test(c)) return "def";
-  if(/\bfert|adubo|ureia|sulfato|cloreto|\bkcl\b|calcar|gesso|dolomit|superfosf|\bmap\b|\d{2}[-. ]\d{2}[-. ]\d{2}|yara|boro|zinco|cobre|manganes|\bmn\b|molibd|co-mo|foliar|thiotrac|foltron|target|brandt|tritek|stimulate|bioestim/.test(n)) return "fert";
+  if(/adubo|\bfert\.?\/?a\b|ureia|sulfato|cloreto|\bkcl\b|calcar|gesso|dolomit|superfosf|\bmap\b|\d{2}[-. ]\d{2}[-. ]\d{2}/.test(n)) return "fert";
   return "def"; // o resto (herbicidas, fungicidas, inseticidas, adjuvantes, reguladores como o Moddus) é defensivo
 }
 let esGrupoSel=(()=>{try{return localStorage.getItem("es-grupo")||"def"}catch{return "def"}})();
