@@ -274,13 +274,16 @@ function periodo(t,forca){ // forca: undefined = a escolha da tela · null = tud
       const lim=soma(L.p.data,-200);
       for(const r of registros) if(r.tipo!=="chuva"&&tem(r,t)&&r.data>=lim&&r.data<ini){const k=parteDe(r,t); if(k&&k.some(id=>id===L.key||L.ps.some(p=>p.id===id))) ini=r.data}
     }else{
-      const p0=ls.flatMap(P=>P.ps).sort((a,b)=>a.data.localeCompare(b.data))[0];
-      ini=base(p0);
-      for(const p of ls.flatMap(P=>P.ps)) if(p.campos?.inicio&&p.campos.inicio<ini) ini=p.campos.inicio;
+      // v169: "Tudo" começa no início da lavoura mais antiga que está no campo (o início da cultura, ou o dia seguinte à colheita
+      // anterior) — antes começava na colheita anterior ao plantio e puxava a cultura que já saiu (a cevada no Talhão 1)
+      ini=ls.map(P=>P.ps.map(p=>p.campos?.inicio).filter(Boolean).sort()[0]||base(P.p)).sort()[0];
     }
     const c=L?{p:L.p,dap:L.dap,dae:L.dae,colheita:null,cultura:L.cultura,cultivar:L.cultivar}:null;
     const tit=L?lavNome(L,t):ls.map(P=>lavNome(P)).join(" + ");
-    return {c,ini,fim:null,tit:tit+` · safra ${safraLab(safraDe((L||ls[0]).p.data))}`,ls,sel,L,filtro:L?r=>naParte(r,t,L):null};
+    return {c,ini,fim:null,tit:tit+` · safra ${safraLab(safraDe((L||ls[0]).p.data))}`,ls,sel,L,filtro:L?r=>naParte(r,t,L):r=>{
+      // no "Tudo", lançamento de uma cultura que não está mais no campo (ex.: a cevada já colhida) não entra
+      const cu=String((typeof culturaReg==="function"?culturaReg(r):"")||r.campos?.cultura||"").trim().toLowerCase();
+      return !cu||ls.some(P=>String(P.cultura||"").trim().toLowerCase()===cu)}};
   }
   const c=ciclo(t,hoje);
   if(!c){const y=safraDe(hoje); return {c:null,ini:y+"-07-01",fim:null,tit:`Safra ${safraLab(y)}`}}
@@ -313,12 +316,23 @@ function telaTalhao(){
   const porTipo={}; for(const r of ex) porTipo[r.tipo]=(porTipo[r.tipo]||0)+1;
   const id=(typeof propCfg!=="undefined"?propCfg.talhoes.find(x=>x.n===t)?.id:null), mini=id&&window.mpMini?window.mpMini(id,56):"";
   const rot=d=>!c?"":d>=c.p.data?`${dias(c.p.data,d)} DAP`:`${dias(d,c.p.data)} dias antes do plantio`;
-  let lista="",dia=null;
+  // v169: a data vai dentro do quadro — a de execução em destaque; a programada, discreta, só para conferir se foi feito como planejado
+  const SEM=["dom","seg","ter","qua","qui","sex","sáb"], semDe=d=>SEM[new Date(d+"T12:00:00").getDay()];
+  const dataBloco=r=>{const prog=!exec(r), dp=r.dataProgramada;
+    let h=`<div class="ct-d${prog?" ct-d-pr":""}"><span class="ct-d-l">${prog?"Programada para":"Executada em"}</span><b class="ct-d-d">${brDate(r.data)}</b><span class="ct-d-s">${semDe(r.data)}</span>${r.dataFim&&r.dataFim>r.data?`<span class="ct-d-s">até ${brDate(r.dataFim)}</span>`:""}${rot(r.data)?`<small class="ct-dap">${rot(r.data)}</small>`:""}`;
+    if(prog) h+=r.data>hoje?`<small class="ct-fut">daqui a ${dias(hoje,r.data)} dias</small>`:r.data<hoje?`<small class="ct-fut">atrasada ${dias(r.data,hoje)} dias</small>`:`<small class="ct-fut">hoje</small>`;
+    h+=`</div>`;
+    if(!prog&&dp){const df=dias(dp,r.data); h+=`<div class="ct-d-prog">programada para ${brDate(dp)}${df>0?` · feita ${df} dia${df>1?"s":""} depois`:df<0?` · feita ${-df} dia${df<-1?"s":""} antes`:" · feita no dia"}</div>`}
+    return h};
+  let lista=`<div class="day ct-lista">`;
   for(const r of rs){
-    if(r.data!==dia){if(dia) lista+="</div>"; dia=r.data; lista+=`<div class="day"><h3>${brDate(r.data)}${rot(r.data)?` <small class="ct-dap">${rot(r.data)}</small>`:""}${r.data>hoje?` <small class="ct-fut">daqui a ${dias(hoje,r.data)} dias</small>`:""}</h3>`}
-    const pt=ls&&ls.length>1&&!L?parteTxt(r,t,ls):""; lista+=pt?`<div class="ct-parte">🌱 ${esc(pt)}</div>`+recCard(r):recCard(r);
+    const pt=ls&&ls.length>1&&!L?parteTxt(r,t,ls):"";
+    let card=recCard(r);
+    if(r.dataProgramada) card=card.replace(` · programada para ${brDate(r.dataProgramada)}`,"");
+    card=card.replace(/^(\s*<article[^>]*>)/,`$1${dataBloco(r)}${pt?`<div class="ct-parte">🌱 ${esc(pt)}</div>`:""}`);
+    lista+=card;
   }
-  if(dia) lista+="</div>";
+  lista+="</div>";
   el.innerHTML=`<div class="ct-bar"><button type="button" class="btn ghost" id="ct-volta">‹ Voltar</button><span class="ct-bar-t">${esc(t)}</span><button type="button" class="btn ct-env" id="ct-env">📤 Enviar</button></div>
     <div class="ct-corpo">
       <div class="ct-cab">${mini?`<span class="ci-mini">${mini}</span>`:""}<div><h2>${esc(t)} <small>${num(ha)} ha</small></h2><p class="note">${esc(tit)}${c?` · plantio em ${brDate(c.p.data)}`:""}${c?.colheita?` · colhido em ${brDate(c.colheita.data)}`:""}</p></div></div>

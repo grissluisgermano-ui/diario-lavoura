@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:169,data:"18/12/2026",titulo:"Tela do talhão: data dentro do quadro",tags:["talhão","painel","data","programada","cevada","soja"],
+   texto:"Na tela do talhão (Painel → tocar no talhão), cada quadro agora traz a data dentro dele:\n\n- Executada: \"Executada em\" com a data grande, o dia da semana e os dias do plantio.\n- Se a atividade tinha sido programada, aparece embaixo, bem pequeno: \"programada para 25/11 · feita 5 dias depois\" — para ver se foi feita como planejado.\n- Programada: \"Programada para\" em vermelho, com \"daqui a N dias\" ou \"atrasada N dias\".\n\nTambém corrigido: no \"Tudo\", o talhão mostrava as atividades da cultura que já saiu (a cevada do Talhão 1). Agora começa no início das lavouras que estão no campo (as sojas).",
+   onde:[{view:"painel",sel:"#ci-box",l:"Painel → Talhões hoje → tocar no talhão"}]},
   {v:168,data:"17/12/2026",titulo:"Estoque separado por tipo de produto",tags:["estoque","defensivos","fertilizantes","adubo","sementes"],
    texto:"A lista de produtos do Estoque agora tem botões: Defensivos · Fertilizantes · Sementes · Todos (com quantos produtos com saldo há em cada um).\n\n- Fertilizantes: só os sólidos de plantio e a lanço — adubos, ureia, sulfato, cloreto, calcário, gesso.\n- Defensivos: herbicidas, fungicidas, inseticidas, adjuvantes, reguladores e os foliares.\n- Sementes: todas as sementes.\n\nO app separa pela classe do produto (Editar produto) e, quando não tem classe, pelo nome. A busca procura em todos. O último botão escolhido fica guardado.",
    onde:[{view:"estoque",sel:"#es-grupos",l:"Lavoura → Estoque → Produtos"}]},
