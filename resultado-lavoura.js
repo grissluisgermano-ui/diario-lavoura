@@ -104,7 +104,7 @@
       const ch=window.corr?.ha(r)||0; // calcário/gesso: vai para os custos gerais, dividido em safras
       const v=ts.reduce((a,t)=>a+Math.max(0,(Number(r.custoHaLiq??r.custoHa)||0)-ch)*Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)*fr;
       if(ch>0.004) obs=[obs,`sem a correção de solo (${brl(ch)}/ha), que entra nos custos gerais`].filter(Boolean).join(" · ");
-      ativ.push({r,ts,v,obs});
+      ativ.push({r,ts,v,obs,fr});
     }
     for(const r of L.cols) ativ.push({r,ts:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)),v:(r.talhoes||[]).filter(t=>L.talhoes.includes(t)).reduce((a,t)=>a+(Number(r.custoHaLiq??r.custoHa)||0)*areaT(r,t),0),obs:""});
     ativ.sort((a,b)=>a.r.data.localeCompare(b.r.data));
@@ -185,6 +185,79 @@
   function calcProd(L){let sc=0; for(const c of L.cols||[]){const at=Object.values(c.areas||{}).reduce((a,b)=>a+(Number(b)||0),0)||1, aqui=(c.talhoes||[]).filter(t=>L.talhoes.includes(t)).reduce((a,t)=>a+areaT(c,t),0), fr=Math.min(1,aqui/at)||1;
     for(const rm of c.romaneios||[]) sc+=(Number(rm.sacas)||0)*fr} return sc}
 
+
+  /* ---------- notas dos produtos usados (v170) ----------
+     Para cada produto aplicado nas atividades da lavoura, o que saiu do estoque vai primeiro para as entradas mais antigas (PEPS,
+     como no Relatório do contrato); a parte desta lavoura = área dela no lançamento ÷ área do lançamento. Cada entrada leva à nota
+     (chave, conta do Financeiro, NF + fornecedor) e a nota às parcelas: paga, em aberto, retirada já paga ou sem conta. */
+  const nfD=v=>String(v||"").replace(/\D/g,"").replace(/^0+/,"");
+  const f1=v=>nk(v).split(/\s+/)[0]||"";
+  function pepsProd(e){ // Map registroId → [{i, q, v}]
+    const out=new Map(), add=(id,o)=>{if(!out.has(id)) out.set(id,[]); out.get(id).push(o)};
+    const ents=(e.entradas||[]).map((x,i)=>({x,i})), nomeL=String(e.comercial||"").toLowerCase();
+    const usa=p=>p.produtoId===e.id||(!p.produtoId&&String(p.nome||"").toLowerCase()===nomeL);
+    const saidas=[];
+    if(ehEmb(e)){ // semente por embalagem: pelo valor gravado no lançamento, das compras mais antigas para as novas
+      const fila=ents.filter(o=>Number(o.x.valorTotal)>0&&Number(o.x.quantidade)>0).map(o=>({...o,r:Number(o.x.valorTotal),d:o.x.data||""})).sort((a,b)=>a.d.localeCompare(b.d)||a.i-b.i);
+      for(const r of registros){ if(ehProg(r)) continue;
+        for(const p of r.campos?.produtos||[]) if(usa(p)){const v=(Number(p.custoHa)||0)*areaTotal(r); if(v>0) saidas.push({d:r.data,v,r})}}
+      saidas.sort((a,b)=>a.d.localeCompare(b.d)); let j=0;
+      for(const s of saidas){let f=s.v; while(f>0.005&&j<fila.length){const o=fila[j], t=Math.min(o.r,f); o.r-=t; f-=t; add(s.r.id,{i:o.i,q:null,v:t}); if(o.r<=0.005) j++}}
+      return out}
+    const fila=ents.filter(o=>Number(o.x.quantidade)>0).map(o=>({...o,q:Number(o.x.quantidade),d:o.x.data||""})).sort((a,b)=>a.d.localeCompare(b.d)||a.i-b.i);
+    for(const r of registros){ if(ehProg(r)) continue;
+      for(const p of r.campos?.produtos||[]) if(usa(p)){const d=typeof p.dose==="number"?p.dose:parseNum(p.dose), f=FATOR[e.unidade]?.[p.unidade]; if(f!=null&&d>0) saidas.push({d:r.data,q:d*f*areaTotal(r),r})}}
+    for(const o of ents) if(Number(o.x.quantidade)<0) saidas.push({d:o.x.data||"",q:-Number(o.x.quantidade)});
+    saidas.sort((a,b)=>a.d.localeCompare(b.d)); let j=0;
+    for(const s of saidas){let f=s.q; while(f>1e-9&&j<fila.length){const o=fila[j], t=Math.min(o.q,f); o.q-=t; f-=t;
+      if(s.r) add(s.r.id,{i:o.i,q:t,v:(Number(o.x.valorTotal)||0)/(Number(o.x.quantidade)||1)*t}); if(o.q<=1e-9) j++}}
+    return out}
+  const chaveNota=x=>x.chave?"c|"+x.chave:x.finId?"f|"+x.finId:x.nf?"n|"+(nfD(x.nf)||nk(x.nf))+"|"+f1(x.origem):"o|"+nk(x.origem)+"|"+(x.data||"");
+  function contasDaNota(x){
+    const F=window.finLig; if(!F) return [];
+    const ls=F.lanc().filter(l=>l.natureza==="pagar"&&!l.saldoContrato);
+    let cs=ls.filter(l=>(x.finId&&(l.id===x.finId||l.grupo===x.finId))||(x.chave&&l.chave===x.chave)||(x.nf&&l.nf&&f1(l.pessoa)===f1(x.origem)&&(nfD(x.nf)?nfD(l.nf)===nfD(x.nf):nk(l.nf)===nk(x.nf))));
+    const ids=new Set(cs.map(l=>l.id));
+    for(const c of [...cs]) for(const o of ls) if(!ids.has(o.id)&&((c.grupo&&o.grupo===c.grupo)||(c.chave&&o.chave===c.chave))){ids.add(o.id); cs.push(o)}
+    return cs.sort((a,b)=>String(a.vencimento||"").localeCompare(String(b.vencimento||"")))}
+  function notas(x){
+    const L=x.L, N=new Map(), porId=new Map(estoque.map(e=>[e.id,e])), peps=new Map();
+    let semNota=0, semEst=new Set();
+    for(const a of x.ativ){const r=a.r; if(r.tipo==="colheita") continue;
+      const at=areaTotal(r)||1, frac=Math.min(1,a.ts.reduce((s,t)=>s+Math.min(areaT(r,t),L.areaT[t]||areaT(r,t)),0)/at)*(a.fr??1);
+      for(const p of r.campos?.produtos||[]){
+        const e=p.produtoId?porId.get(p.produtoId):estoque.find(z=>String(z.comercial||"").toLowerCase()===String(p.nome||"").toLowerCase());
+        if(!e){if(p.nome) semEst.add(p.nome); continue}
+        if(!peps.has(e.id)) peps.set(e.id,pepsProd(e));
+        for(const u of peps.get(e.id).get(r.id)||[]){
+          const en=e.entradas[u.i], v=u.v*frac, q=u.q!=null?u.q*frac:null;
+          if(!(Number(en.valorTotal)>0)){semNota+=0; continue}
+          const k=chaveNota(en);
+          if(!N.has(k)) N.set(k,{k,x:en,prods:new Map(),usado:0});
+          const n=N.get(k); n.usado+=v;
+          const pr=n.prods.get(e.id)||{nome:e.comercial,un:ehEmb(e)?"":e.unidade,q:0,v:0}; if(q!=null) pr.q+=q; pr.v+=v; n.prods.set(e.id,pr);
+        }
+      }
+    }
+    // valor da nota inteira (todas as entradas com a mesma chave) e as contas
+    const totEnt=new Map(); for(const e of estoque) for(const en of e.entradas||[]) if(Number(en.valorTotal)>0){const k=chaveNota(en); totEnt.set(k,(totEnt.get(k)||0)+Number(en.valorTotal))}
+    const F=window.finApi, hoje=todayISO();
+    const lista=[...N.values()].filter(n=>n.usado>0.005).map(n=>{
+      const cs=contasDaNota(n.x), ab=cs.filter(l=>l.status!=="pago");
+      const valor=cs.length?cs.reduce((s,l)=>s+(Number(l.valor)||0),0):(totEnt.get(n.k)||0);
+      const vAb=ab.reduce((s,l)=>s+(Number(l.valor)||0),0), vAbLiq=ab.reduce((s,l)=>s+(Number(F?.vp?.(l)??l.valor)||0),0);
+      let sit, cls;
+      if(!cs.length){ if(n.x.retirada){sit=`Retirada já paga no contrato${n.x.contrato?" "+F_ctr(n.x.contrato):""}`; cls="ok"} else {sit="Sem conta no Financeiro"; cls="sem"} }
+      else if(ab.length){const v1=ab[0].vencimento; sit=`Em aberto · vence ${brDate(v1)}${v1&&v1<hoje?" (vencida)":""}${ab.length>1?` · ${ab.length} parcelas`:""}`; cls="ab"}
+      else {const pg=cs.map(l=>l.pagoEm).filter(Boolean).sort().pop(); sit=cs.some(l=>l.quitGraos)?"Paga com grãos":cs.every(l=>l.semCaixa&&l.retirada)?`Já paga no contrato${n.x.contrato?" "+F_ctr(n.x.contrato):""}`:`Paga${pg?" em "+brDate(pg):""}`; cls="ok"}
+      return {...n,cs,ab,valor,vAb,vAbLiq,sit,cls,venc:ab[0]?.vencimento||"",forn:n.x.origem||cs[0]?.pessoa||"",nf:n.x.nf||cs[0]?.nf||"",ctr:n.x.contrato||cs[0]?.contrato||"",data:n.x.data||cs[0]?.competencia||""};
+    });
+    const ordem={ab:0,sem:1,ok:2};
+    lista.sort((a,b)=>ordem[a.cls]-ordem[b.cls]||(a.cls==="ab"?a.venc.localeCompare(b.venc)||a.data.localeCompare(b.data):b.data.localeCompare(a.data)));
+    return {lista,semEst:[...semEst]};
+  }
+  const F_ctr=c=>window.finApi?.ctrTxt?window.finApi.ctrTxt(c):c;
+
   /* ---------- tela ---------- */
   let aberto=null, verTudo={};
   const row=(t,sub,v,v2,cls,attr)=>`<div class="rlv-l${cls?" "+cls:""}"${attr||""}><div class="rlv-t">${t}${sub?`<small>${sub}</small>`:""}</div><div class="rlv-v">${v}${v2?`<small>${v2}</small>`:""}</div></div>`;
@@ -224,6 +297,26 @@
         ${row("<b>Total</b>","",`<b>${brC(x.custo)}</b>`,`${brl(x.custo/a)}/ha`,"tot")}
       </div>
 
+
+      ${(()=>{const nn=notas(x), ls=nn.lista; if(!ls.length&&!nn.semEst.length) return "";
+        const ab=ls.filter(n=>n.cls==="ab"), sem=ls.filter(n=>n.cls==="sem"), ok=ls.filter(n=>n.cls==="ok");
+        const sm=(l,f)=>l.reduce((s,n)=>s+f(n),0), vAb=sm(ab,n=>n.vAb), vAbL=sm(ab,n=>n.vAbLiq), venc1=ab.map(n=>n.venc).filter(Boolean).sort()[0];
+        const usado=sm(ls,n=>n.usado);
+        const lin=n=>row(`${/^compra antiga$/i.test(n.forn)?"Compra antiga (ajuste do estoque)":esc(n.forn||"Sem fornecedor")} · ${n.nf?"NF "+esc(n.nf):"sem NF"}${n.ctr?` · ${esc(F_ctr(n.ctr))}`:""}`,
+          [`<span class="rlv-ns rlv-ns-${n.cls}">${esc(n.sit)}</span>${n.data?` · compra de ${brDate(n.data)}`:""}`,
+           esc([...n.prods.values()].filter(p=>p.v>=0.5).map(p=>`${p.nome}${p.q?` ${num(Math.round(p.q*100)/100)} ${p.un}`:""} (${brl(p.v)})`).join(" · ")),
+           n.x.chave?`<button type="button" class="link" data-danfe="${esc(n.x.chave)}">DANFE</button>`:""].filter(Boolean).join("<br>"),
+          brl(n.usado),`nota de ${brl(n.valor)}${n.cls==="ab"&&Math.abs(n.vAbLiq-n.vAb)>0.5?`<br>a pagar ${brl(n.vAbLiq)} com desconto`:""}`,"",n.cs[0]?` data-rlfin="${n.ab[0]?.id||n.cs[0].id}"`:"");
+        return `<h3>Notas dos produtos usados <small>${ls.length} nota${ls.length===1?"":"s"} · ${brC(usado)} usados nesta lavoura</small></h3>
+        <div class="rlv-ks">
+          ${card("Notas em aberto",brC(vAb),ab.length?`${ab.length} nota${ab.length===1?"":"s"}${venc1?` · 1º vencimento ${brDate(venc1)}`:""}${Math.abs(vAbL-vAb)>0.5?` · ${brC(vAbL)} com desconto`:""} · ${brC(sm(ab,n=>n.usado))} usados nesta lavoura`:"nenhuma",ab.length?"neg":"")}
+          ${card("Notas pagas",ok.length?brC(sm(ok,n=>n.valor)):"–",ok.length?`${ok.length} nota${ok.length===1?"":"s"} · ${brC(sm(ok,n=>n.usado))} usados nesta lavoura`:"nenhuma","pos")}
+          ${sem.length?card("Sem conta no Financeiro",brC(sm(sem,n=>n.valor)),`${sem.length} nota${sem.length===1?"":"s"} ou ajuste${sem.length===1?"":"s"} do estoque`,""):""}
+        </div>
+        <p class="note">Notas de compra dos produtos aplicados nesta lavoura. À direita, em cima, quanto da nota foi usado aqui; embaixo, o valor da nota inteira (parte dela pode ter ido para outras lavouras ou ainda estar no galpão). Os produtos saem das compras mais antigas primeiro. Toque na nota para abrir a conta.</p>
+        <div class="rlv-ls">${ls.map(lin).join("")}</div>
+        ${nn.semEst.length?`<p class="note">Produtos aplicados que não estão ligados ao estoque (sem nota): ${esc(nn.semEst.join(", "))}.</p>`:""}`})()}
+
       <h3>Produção e vendas</h3>
       <div class="rlv-ls">
         ${row("Colhido",`${L.cols.length} colheita${L.cols.length===1?"":"s"}${titTxt?" · "+titTxt:""}`,`${num(x.sc)} sc`,`${num(x.sc/a)} sc/ha`)}
@@ -260,7 +353,7 @@
     el.querySelector("#rlv-volta").onclick=fecha;
     el.querySelector("#rlv-print").onclick=()=>window.print();
     el.querySelectorAll("[data-rlreg]").forEach(d=>{d.classList.add("rlv-click"); d.onclick=ev=>{if(ev.target.closest("[data-anx]")) return; fecha(); editar(d.dataset.rlreg)}});
-    el.querySelectorAll("[data-rlfin]").forEach(d=>{d.classList.add("rlv-click"); d.onclick=()=>{fecha(); window.finApi?.abrir(d.dataset.rlfin)}});
+    el.querySelectorAll("[data-rlfin]").forEach(d=>{d.classList.add("rlv-click"); d.onclick=ev=>{if(ev.target.closest("[data-danfe],[data-anx]")) return; fecha(); window.finApi?.abrir(d.dataset.rlfin)}});
     el.querySelector("#rlv-mais")?.addEventListener("click",()=>{verTudo[id]=true; const y=el.scrollTop; abre(id); el.scrollTop=y});
   }
   function fecha(){aberto=null; const el=document.getElementById("rlv-tela"); if(el) el.hidden=true; document.body.classList.remove("rlv-aberto")}

@@ -61,3 +61,9 @@ body.rlv-aberto{overflow:hidden}
 .rlv-impr-nota{margin-left:10px;font-size:.8rem;color:var(--muted)}
 @media print{.rlv-l.rlv-oculta{display:flex!important}#rlv-mais,.rlv-impr-nota{display:none!important}}
 .rlv-it.rlv-sub{margin-left:18px;border-style:dashed}
+
+/* v170: notas dos produtos usados */
+.rlv-ns{font-weight:600}
+.rlv-ns-ab{color:var(--danger,#b3261e)}
+.rlv-ns-ok{color:var(--ok,#2e7d32)}
+.rlv-ns-sem{color:#a15c00}
