@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:171,data:"22/12/2026",titulo:"Contas com a família: ver os lançamentos ali mesmo",tags:["família","nestor","mariangélica","financeiro","lançamentos"],
+   texto:"No Resumo do Financeiro, em \"Contas com a família\", o \"Ver lançamentos\" agora abre a lista logo abaixo dos quadros, com todos os lançamentos daquela pessoa (data, descrição, quanto saiu ou entrou na lavoura), do mais novo para o mais antigo.\n\nTocar num lançamento abre ele para conferir ou corrigir. \"Fechar\" esconde a lista.",
+   onde:[{view:"fin_resumo",sel:"#fn-fam-box",l:"Financeiro → Resumo → Contas com a família"}]},
   {v:170,data:"18/12/2026",titulo:"Notas dos produtos usados em cada lavoura",tags:["notas","financeiro","pagar","em aberto","pago","resultado","lavoura","feijão","casarão","pedido"],
    texto:"No Resultado de cada lavoura apareceu a parte \"Notas dos produtos usados\": as notas de compra de tudo o que foi aplicado naquela lavoura, com o que está em aberto e o que já foi pago.\n\n- No topo: total das notas em aberto (com o 1º vencimento), notas pagas e compras sem conta no Financeiro.\n- Em cada nota: fornecedor, NF, pedido ou contrato, situação (em aberto, vence em…, paga em…), os produtos usados e, à direita, quanto da nota foi usado nesta lavoura e o valor da nota inteira.\n- Tocar na nota abre a conta; DANFE abre a nota.\n\nOs produtos saem das compras mais antigas primeiro. Também sai no Imprimir / PDF.",
    onde:[{view:"fin_safra",sel:"#rlv-box",l:"Financeiro → Resultado → Resultado de cada lavoura"}]},

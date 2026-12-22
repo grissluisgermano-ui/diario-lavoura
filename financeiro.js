@@ -268,6 +268,7 @@ function renderResumo(){
 /* ---------- Contas com a família ---------- */
 const NOMES_FAM=[[/nestor|\bpai\b/,"Nestor Griss"],[/mariang|\bmari\b|irma/,"Mariangélica Griss Livi"],[/\bluis\b/,"Luis Germano Griss"]];
 const pessoaFam=l=>{const t=norm([l.pessoa,l.descricao].join(" ")); for(const [re,n] of NOMES_FAM) if(re.test(t)) return n; return l.pessoa||(l.categoria==="familia_pai"?"Nestor Griss":"Outros")};
+let famAberto=null;
 function renderFamilia(){
   const fam=fnLanc.filter(l=>l.natureza!=="transf"&&papel(l.categoria)==="familia"&&l.status==="pago");
   $("#fn-fam-box").hidden=!fam.length; if(!fam.length) return;
@@ -278,7 +279,19 @@ function renderFamilia(){
       <div class="fn-fam-l"><span>Saiu da lavoura</span><b class="mono">${brl(x.saiu)}</b></div><div class="fn-fam-l"><span>Entrou na lavoura</span><b class="mono">${brl(x.entrou)}</b></div>
       <div class="fn-fam-l fn-fam-t"><span>${sal>=0?"Lavoura repassou a mais":"Lavoura recebeu a mais"}</span><b class="mono">${brl(Math.abs(sal))}</b></div>
       <div class="rec-actions"><button type="button" class="link" data-famv="${esc(n)}">Ver lançamentos</button></div></article>`}).join("");
-  $("#fn-fam").querySelectorAll("[data-famv]").forEach(b=>b.onclick=()=>{fnFiltro="todas"; show("fin_contas"); $("#fn-busca").value=b.dataset.famv.split(" ")[0]; renderContas()});
+  $("#fn-fam").querySelectorAll("[data-famv]").forEach(b=>{b.textContent=famAberto===b.dataset.famv?"Esconder lançamentos":"Ver lançamentos";
+    b.onclick=()=>{famAberto=famAberto===b.dataset.famv?null:b.dataset.famv; renderFamilia(); if(famAberto) setTimeout(()=>$("#fn-fam-ls").scrollIntoView({behavior:"smooth",block:"start"}),60)}});
+  // v171: os lançamentos da pessoa aparecem aqui mesmo, cada um abre a conta
+  const ls=$("#fn-fam-ls"), sel=famAberto&&P[famAberto]?fam.filter(l=>pessoaFam(l)===famAberto):null;
+  ls.hidden=!sel; if(!sel){ls.innerHTML=""; return}
+  sel.sort((a,b)=>String(b.pagoEm||b.vencimento||"").localeCompare(String(a.pagoEm||a.vencimento||""))||String(b.criadoEm||"").localeCompare(String(a.criadoEm||"")));
+  ls.innerHTML=`<div class="fn-fam-cab"><b>Lançamentos com ${esc(famAberto)}</b> <span class="note">${sel.length} · toque para abrir</span><button type="button" class="link" id="fn-fam-x">Fechar</button></div>
+    <div class="fn-fam-lista">${sel.map(l=>{const e=l.natureza==="receber"; return `<button type="button" class="fn-fam-it" data-famab="${l.id}">
+      <span class="fn-fam-d mono">${brDate(l.pagoEm||l.vencimento)}</span>
+      <span class="fn-fam-tx">${esc(l.descricao||catNome(l.categoria))}<small>${esc([l.pessoa,catNome(l.categoria),l.obs].filter(Boolean).join(" · "))}</small></span>
+      <span class="fn-fam-v mono ${e?"ent":"sai"}">${e?"+ ":"− "}${brl(vp(l))}<small>${e?"entrou na lavoura":"saiu da lavoura"}</small></span></button>`}).join("")}</div>`;
+  $("#fn-fam-x").onclick=()=>{famAberto=null; renderFamilia()};
+  ls.querySelectorAll("[data-famab]").forEach(b=>b.onclick=()=>window.finEditar(b.dataset.famab));
 }
 /* ---------- Contratos e pedidos ---------- */
 function renderContratos(){
