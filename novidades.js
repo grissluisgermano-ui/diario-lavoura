@@ -9,6 +9,9 @@
    Entradas com antiga:true já contam como lidas (histórico de antes deste recurso). */
 (function(){
 const NOVIDADES=[
+  {v:172,data:"22/12/2026",titulo:"Contas com a família: gastos do pai sempre no quadro do Nestor",tags:["família","nestor","financeiro"],
+   texto:"Lançamento na categoria \"Finanças Nestor Griss\" agora conta sempre no quadro do Nestor, mesmo quando o dinheiro foi para outra pessoa (ex.: o Pix do sensor Fusion, que o Luis pagou para o pai e a lavoura reembolsou).",
+   onde:[{view:"fin_resumo",sel:"#fn-fam-box",l:"Financeiro → Resumo → Contas com a família"}]},
   {v:171,data:"22/12/2026",titulo:"Contas com a família: ver os lançamentos ali mesmo",tags:["família","nestor","mariangélica","financeiro","lançamentos"],
    texto:"No Resumo do Financeiro, em \"Contas com a família\", o \"Ver lançamentos\" agora abre a lista logo abaixo dos quadros, com todos os lançamentos daquela pessoa (data, descrição, quanto saiu ou entrou na lavoura), do mais novo para o mais antigo.\n\nTocar num lançamento abre ele para conferir ou corrigir. \"Fechar\" esconde a lista.",
    onde:[{view:"fin_resumo",sel:"#fn-fam-box",l:"Financeiro → Resumo → Contas com a família"}]},

@@ -267,7 +267,7 @@ function renderResumo(){
 }
 /* ---------- Contas com a família ---------- */
 const NOMES_FAM=[[/nestor|\bpai\b/,"Nestor Griss"],[/mariang|\bmari\b|irma/,"Mariangélica Griss Livi"],[/\bluis\b/,"Luis Germano Griss"]];
-const pessoaFam=l=>{const t=norm([l.pessoa,l.descricao].join(" ")); for(const [re,n] of NOMES_FAM) if(re.test(t)) return n; return l.pessoa||(l.categoria==="familia_pai"?"Nestor Griss":"Outros")};
+const pessoaFam=l=>{if(l.categoria==="familia_pai") return "Nestor Griss"; /* v172: conta do pai paga por outra pessoa (ex.: Luis pagou e a lavoura reembolsou) é do pai */ const t=norm([l.pessoa,l.descricao].join(" ")); for(const [re,n] of NOMES_FAM) if(re.test(t)) return n; return l.pessoa||(l.categoria==="familia_pai"?"Nestor Griss":"Outros")};
 let famAberto=null;
 function renderFamilia(){
   const fam=fnLanc.filter(l=>l.natureza!=="transf"&&papel(l.categoria)==="familia"&&l.status==="pago");
